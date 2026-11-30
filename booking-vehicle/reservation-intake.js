@@ -47,7 +47,7 @@ function feedback(input, message) {
   } else input.removeAttribute('aria-invalid');
 }
 
-function mount(root, { initial = {}, onComplete }) {
+export function mount(root, { initial = {}, onComplete }) {
   const draft = { vehicle: initial.vehicle || null, ...initial };
   const card = root.closest('[role="dialog"]');
 
@@ -182,5 +182,3 @@ function mount(root, { initial = {}, onComplete }) {
   if (draft.vehicle?.selection) showContact();
   else showPicker();
 }
-
-window.PromotorsBookingIntake = { mount };

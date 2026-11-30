@@ -3981,15 +3981,26 @@ function openGuestBookingBranch() {
   });
 }
 
-function openGuestBookingIntake() {
-  openModal('<div id="guest-booking-intake" class="pm-booking-screen"></div>');
-  window.PromotorsBookingIntake.mount($('#guest-booking-intake'), {
-    initial: guestBooking || {},
-    onComplete(draft) {
-      guestBooking = draft;
-      openGuestBookingBranch();
-    },
-  });
+async function openGuestBookingIntake() {
+  openModal('<div id="guest-booking-intake" class="pm-booking-screen" aria-busy="true"><p role="status">예약 화면을 불러오는 중입니다.</p></div>');
+  const root = $('#guest-booking-intake');
+  try {
+    const { mount } = await import('./booking-vehicle/reservation-intake.js');
+    if (!root.isConnected || member || isAdmin) return;
+    root.removeAttribute('aria-busy');
+    mount(root, {
+      initial: guestBooking || {},
+      onComplete(draft) {
+        guestBooking = draft;
+        openGuestBookingBranch();
+      },
+    });
+  } catch (error) {
+    console.warn('Booking intake could not load', error);
+    if (!root.isConnected) return;
+    root.removeAttribute('aria-busy');
+    root.textContent = '예약 화면을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  }
 }
 
 function guestBookingCanCancel(booking) {
