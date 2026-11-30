@@ -3873,7 +3873,7 @@ const bookingStatusLabel = booking => isCancelledBooking(booking)
     : isNewBooking(booking) ? '신규' : '예약';
 const SLOT_TIMES = ['09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
 let cal = null; /* { branch, y, m, selDate, selTime } */
-let guestBooking = null; /* 비회원 예약자 정보 { name, model, car, phone, bookingPin } */
+let guestBooking = null; /* 비회원 예약자 정보 { name, model, car, phone, vehicle } */
 const bookingAvailabilityCache = new Map();
 let calendarRenderSequence = 0;
 const bookingActor = () => member || guestBooking || {};
@@ -3920,29 +3920,8 @@ function openReserveFlow() {
   }
   guestBooking = null;
   if (!member) {
-    openModal(`
-      <h3 class="reserve-modal-title">정비예약</h3>
-      <section class="member-service-copy">
-        <strong>프로모터스에서 내 차를 더 편리하게</strong>
-        <p>회원가입 후 내 차량을 등록하면</p>
-        <p>예약 내역 · 정비 현황 · 작업 사진을<br>한곳에서 편리하게 확인할 수 있습니다.</p>
-        <p>회원 전용 쿠폰과 이벤트 혜택도<br>함께 이용해 보세요.</p>
-      </section>
-      <div class="modal-actions reserve-auth-actions">
-        <button type="button" class="modal-submit" id="go-login">로그인</button>
-        <button type="button" class="modal-cancel" id="go-signup">회원가입</button>
-        <button type="button" class="modal-cancel" id="go-guest-booking">비회원 예약</button>
-      </div>
-      <button type="button" class="phone-reserve-box" id="go-phone-booking">
-        <span class="phone-reserve-icon" aria-hidden="true">☎</span>
-        <span><strong>전화예약</strong><small>영업시간 09:30~19:00</small></span>
-        <b aria-hidden="true">›</b>
-      </button>
-    `);
-    $('#go-login').addEventListener('click', () => { logEvent('login_click', { source: 'reservation' }); openMemberModal('login'); });
-    $('#go-signup').addEventListener('click', () => { logEvent('signup_click', { source: 'reservation' }); openMemberModal('signup'); });
-    $('#go-guest-booking').addEventListener('click', () => { logEvent('guest_booking_click'); openGuestBookingModal(); });
-    $('#go-phone-booking').addEventListener('click', openPhoneBookingBranches);
+    logEvent('guest_booking_click');
+    openGuestBookingIntake();
     return;
   }
   const activeBooking = getBookings().find(b =>
@@ -3971,61 +3950,45 @@ function openReserveFlow() {
   openBranchSelect();
 }
 
-/* 비회원 예약: 예약조회 또는 지점을 먼저 선택한 뒤 예약자 정보를 입력한다. */
-function openGuestBookingModal() {
-  guestBooking = null;
+/* 비회원 예약: 차량과 연락처를 입력한 뒤 지점과 방문 시간을 선택한다. */
+function guestReservationHeading(title, branch = '') {
+  return `<header class="pm-booking-heading pm-booking-screen">
+    <span>${esc(branch || '프로모터스')} · 비회원 예약</span>
+    <h3>${esc(title)}</h3>
+  </header>`;
+}
+
+function openGuestBookingBranch() {
   openModal(`
-    <h3>비회원 예약</h3>
+    ${guestReservationHeading('방문 지점을 선택하세요')}
     <div class="guest-booking-start">
-      <button type="button" class="guest-booking-lookup-action" id="guest-booking-start-lookup">예약 확인하기</button>
       <div class="branch-select guest-booking-branches" id="guest-booking-branches"></div>
     </div>
+    <button type="button" class="pm-intake-link pm-booking-bottom-link" id="booking-details-back">‹ 예약 정보 수정</button>
   `);
-  $('#guest-booking-start-lookup').addEventListener('click', openGuestBookingLookupModal);
+  $('#booking-details-back').addEventListener('click', openGuestBookingIntake);
   const wrap = $('#guest-booking-branches');
   getBranches().forEach(branch => {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = branch.name;
-    button.addEventListener('click', () => openGuestBookingDetailsModal(branch.name));
+    button.addEventListener('click', () => {
+      const now = new Date();
+      cal = { branch: branch.name, y: now.getFullYear(), m: now.getMonth(), selDate: null, selTime: null };
+      renderCalendar();
+    });
     wrap.append(button);
   });
 }
 
-function openGuestBookingDetailsModal(branchName) {
-  const now = new Date();
-  cal = { branch: branchName, y: now.getFullYear(), m: now.getMonth(), selDate: null, selTime: null };
-  openModal(`
-    <h3>${esc(branchName)} 비회원 예약</h3>
-    <p class="cal-msg">예약자 정보와 예약 조회에 사용할 숫자 4자리 확인번호를 입력하세요.</p>
-    <form id="guest-book-form">
-      <input type="text" id="g-name" placeholder="이름" required>
-      <input type="text" id="g-model" placeholder="차량명 (예: BMW X4)" required>
-      <input type="text" id="g-car" placeholder="차량번호 (예: 12가3456)" required>
-      <input type="tel" id="g-phone" placeholder="연락처 (예: 01012345678)" required>
-      <label class="field-label" for="g-pin">예약 확인번호</label>
-      <input type="text" id="g-pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="숫자 4자리 입력" required>
-      <p class="field-help">예약 조회에 사용할 숫자 4자리를 설정하세요. 예약 변경·취소는 지점으로 문의해야 합니다.</p>
-      <p class="form-error" id="g-error"></p>
-      <div class="modal-actions">
-        <button type="submit" class="modal-submit">날짜 선택</button>
-        <button type="button" class="modal-cancel" id="guest-booking-branch-back">지점 다시 선택</button>
-      </div>
-    </form>
-  `);
-  $('#guest-booking-branch-back').addEventListener('click', openGuestBookingModal);
-  $('#guest-book-form').addEventListener('submit', e => {
-    e.preventDefault();
-    const name = $('#g-name').value.trim();
-    const model = $('#g-model').value.trim();
-    const car = $('#g-car').value.trim().replace(/\s/g, '');
-    const phone = $('#g-phone').value.trim().replace(/\D/g, '');
-    const bookingPin = $('#g-pin').value.trim();
-    if (!name || !model || !car) { $('#g-error').textContent = '이름·차량명·차량번호를 모두 입력해주세요.'; return; }
-    if (phone.length < 9) { $('#g-error').textContent = '연락처를 정확히 입력해주세요.'; return; }
-    if (!/^\d{4}$/.test(bookingPin)) { $('#g-error').textContent = '예약 확인번호는 숫자 4자리로 입력해주세요.'; return; }
-    guestBooking = { name, model, car, phone, bookingPin };
-    renderCalendar();
+function openGuestBookingIntake() {
+  openModal('<div id="guest-booking-intake" class="pm-booking-screen"></div>');
+  window.PromotorsBookingIntake.mount($('#guest-booking-intake'), {
+    initial: guestBooking || {},
+    onComplete(draft) {
+      guestBooking = draft;
+      openGuestBookingBranch();
+    },
   });
 }
 
@@ -4194,10 +4157,12 @@ async function renderCalendar(message) {
   });
 
   openModal(`
-    <h3>${branch} 정비예약</h3>
-    <div class="cal-user">
-      <strong>${esc(bookingActor().car || '-')}</strong> · ${esc(bookingActor().model || '차량명 미입력')} (${esc(bookingActor().name || '고객')}님${member ? '' : ' · 비회원'})
-    </div>
+    ${member ? `<h3>${esc(branch)} 정비예약</h3>` : guestReservationHeading('방문 일정 선택', branch)}
+    ${member ? `<div class="cal-user">
+      <strong>${esc(bookingActor().car || '-')}</strong> · ${esc(bookingActor().model || '차량명 미입력')} (${esc(bookingActor().name || '고객')}님)
+    </div>` : `<div class="cal-user pm-booking-car-summary">
+      <strong>${esc(guestBooking?.model || '')}</strong><small>${esc(guestBooking?.car || '')}</small>
+    </div>`}
     <div class="cal-head">
       <button type="button" class="cal-nav" id="cal-prev">‹</button>
       <h4>${y}. ${String(m + 1).padStart(2, '0')}</h4>
@@ -4205,8 +4170,10 @@ async function renderCalendar(message) {
     </div>
     <div class="cal-grid" id="cal-grid"></div>
     <div id="cal-slots"></div>
-    ${message ? `<p class="cal-msg ok">${message}</p>` : '<p class="cal-msg">날짜를 선택하면 예약 가능한 시간이 표시됩니다. 초록 점은 내 예약입니다.</p>'}
+    ${message ? `<p class="cal-msg ok">${message}</p>` : member ? '<p class="cal-msg">날짜를 선택하면 예약 가능한 시간이 표시됩니다. 초록 점은 내 예약입니다.</p>' : ''}
+    ${!member ? '<button type="button" class="pm-intake-link pm-booking-bottom-link" id="booking-details-back">‹ 예약 정보 수정</button>' : ''}
   `, true);
+  $('#booking-details-back')?.addEventListener('click', openGuestBookingIntake);
   const grid = $('#cal-grid');
   ['일','월','화','수','목','금','토'].forEach((d, i) => {
     const el = document.createElement('div');
@@ -4275,7 +4242,7 @@ function renderSlots(branchBookings, occupiedSlots = new Set()) {
     <p class="slots-title">${cal.selDate} 예약 시간 선택</p>
     <div class="slots" id="slots"></div>
     <div class="modal-actions"><button type="button" class="modal-submit" id="confirm-booking" ${cal.selTime ? '' : 'disabled'}>예약하기</button></div>
-    <p class="cal-msg">이미 예약된 시간만 선택할 수 없습니다. 내 예약(초록)을 누르면 취소됩니다.</p>`;
+    ${member ? '<p class="cal-msg">이미 예약된 시간만 선택할 수 없습니다. 내 예약(초록)을 누르면 취소됩니다.</p>' : ''}`;
 
   const slots = $('#slots');
   SLOT_TIMES.forEach(t => {
@@ -4321,31 +4288,59 @@ function renderSlots(branchBookings, occupiedSlots = new Set()) {
 }
 
 /* ---------- 예약 2단계: 서비스 선택 ---------- */
+function populateBookingServices(list, selected = []) {
+  const options = [...getProducts().map(p => ({ value: p.name, label: p.name })),
+                   { value: '기타', label: '기타 (아래 메모에 내용을 적어주세요)' }];
+  options.forEach(o => {
+    const label = document.createElement('label');
+    label.className = 'svc-item';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = o.value;
+    checkbox.checked = selected.includes(o.value);
+    label.append(checkbox, document.createTextNode(' ' + o.label));
+    list.append(label);
+  });
+}
+
+function renderGuestServiceStep(draft = { services: [], memo: '' }) {
+  const screen = window.PromotorsBookingReview;
+  openModal(screen.serviceMarkup, true);
+  const list = $('#svc-list');
+  populateBookingServices(list, draft.services);
+  screen.mountServices(modalCard, draft.memo, choice => {
+    openModal(screen.markup, true);
+    const review = screen.mount(modalCard, {
+      ...bookingActor(), branch: cal.branch, date: cal.selDate, time: cal.selTime, ...choice,
+    });
+    $('#svc-back').addEventListener('click', () => renderGuestServiceStep(choice));
+    bindBookingSubmission(() => choice, review);
+  });
+  $('#svc-back').addEventListener('click', () => renderCalendar());
+}
+
 function renderServiceStep() {
-  const products = getProducts();
+  if (!member) {
+    renderGuestServiceStep();
+    return;
+  }
   const actor = bookingActor();
   openModal(`
     <h3>어떤 서비스가 필요하세요?</h3>
-    <p class="cal-msg">${cal.branch} · ${cal.selDate} ${cal.selTime} · ${esc(actor.car)}</p>
+    <p class="cal-msg">${esc(cal.branch)} · ${cal.selDate} ${cal.selTime} · ${esc(actor.car)}</p>
     <div class="svc-list" id="svc-list"></div>
     <textarea id="svc-memo" rows="3" placeholder="요청사항 메모 (기타 선택 시 내용을 적어주세요)"></textarea>
-    ${member ? '<label class="field-label" for="booking-coupon">쿠폰 선택</label><select id="booking-coupon"><option value="">사용 안 함</option></select><p class="cal-msg" id="booking-coupon-msg">사용 가능한 쿠폰을 불러오는 중입니다.</p>' : ''}
+    <label class="field-label" for="booking-coupon">쿠폰 선택</label>
+    <select id="booking-coupon"><option value="">사용 안 함</option></select>
+    <p class="cal-msg" id="booking-coupon-msg">사용 가능한 쿠폰을 불러오는 중입니다.</p>
     <div class="modal-actions">
       <button type="button" class="modal-submit" id="svc-confirm">예약 확정</button>
       <button type="button" class="modal-cancel" id="svc-back">이전</button>
     </div>
   `, true);
   const list = $('#svc-list');
-  const options = [...products.map(p => ({ value: p.name, label: p.name })),
-                   { value: '기타', label: '기타 (아래 메모에 내용을 적어주세요)' }];
-  options.forEach(o => {
-    const l = document.createElement('label');
-    l.className = 'svc-item';
-    const cb = document.createElement('input');
-    cb.type = 'checkbox'; cb.value = o.value;
-    l.append(cb, document.createTextNode(' ' + o.label));
-    list.append(l);
-  });
+  const memo = $('#svc-memo');
+  populateBookingServices(list);
 
   if (member) {
     loadPromoState().then(() => {
@@ -4373,6 +4368,21 @@ function renderServiceStep() {
   }
 
   $('#svc-back').addEventListener('click', () => renderCalendar());
+  bindBookingSubmission(() => ({
+    services: [...list.querySelectorAll('input:checked')].map(input => input.value),
+    memo: memo.value.trim(),
+  }));
+}
+
+// The existing guest RPC requires a four-digit value even when self-service lookup is disabled in the UI.
+function privateGuestBookingPin() {
+  const random = new Uint16Array(1);
+  do { crypto.getRandomValues(random); } while (random[0] >= 60000);
+  return String(random[0] % 10000).padStart(4, '0');
+}
+
+function bindBookingSubmission(readSelection, review = null) {
+  const actor = bookingActor();
   let bookingSubmitting = false;
   $('#svc-confirm').addEventListener('click', async event => {
     if (bookingSubmitting) return;
@@ -4385,9 +4395,9 @@ function renderServiceStep() {
     bookingSubmitting = true;
     submit.disabled = true;
     try {
-    const services = [...list.querySelectorAll('input:checked')].map(c => c.value);
-    const memo = $('#svc-memo').value.trim();
-    if (!services.length && !memo) { pmAlert('서비스를 선택하거나 기타 메모를 입력해주세요.'); return; }
+    const { services, memo } = readSelection();
+    if (review && !review.validate()) return;
+    if (!review && !services.length && !memo) { pmAlert('서비스를 선택하거나 기타 메모를 입력해주세요.'); return; }
     const activeBooking = getBookings().find(b =>
       ((actor.id && b.memberId === actor.id) || b.car === actor.car) &&
       b.status !== '취소' &&
@@ -4430,7 +4440,8 @@ function renderServiceStep() {
       branch: cal.branch, date: cal.selDate, time: cal.selTime,
       memberId: actor.id || '', guest: !member,
       car: actor.car, name: actor.name, phone: actor.phone, model: actor.model || '',
-      ...(!member ? { bookingPin: actor.bookingPin || '' } : {}),
+      ...(!member && actor.vehicle?.year ? { vehicleYear: Number(actor.vehicle.year) } : {}),
+      ...(review ? { privacyConsent: true } : {}),
       services, memo,
       couponAssignmentId: couponSelect?.value || '',
       couponName: couponSelect?.value ? (couponOption?.dataset.couponName || couponOption?.textContent || '') : '',
@@ -4446,7 +4457,7 @@ function renderServiceStep() {
       let savedBooking = booking;
       if (!member && getSupabaseConfig()) {
         const saved = await supabaseRpc('pm_guest_booking_create_v2', {
-          p_booking: booking,
+          p_booking: { ...booking, bookingPin: privateGuestBookingPin() },
           p_page_url: location.href
         });
         if (token !== authToken) return;
@@ -4466,10 +4477,7 @@ function renderServiceStep() {
         pushAdminNotification(`${actor.name} ${actor.car} ${cal.branch} ${cal.selDate} ${cal.selTime} 예약 확인 요청`, { bookingId: booking.id });
         logWorkAudit('고객 예약', { name: actor.name, car: actor.car, phone: actor.phone, model: actor.model, branch: cal.branch, service: services.join(', ') || '서비스 미선택', bookingDate: cal.selDate, bookingTime: cal.selTime }, '', memo ? `요청메모: ${memo}` : '', '고객');
       } else {
-        const safeBooking = { ...booking };
-        delete safeBooking.bookingPin;
-        savedBooking = safeBooking;
-        arr.push(safeBooking);
+        arr.push(booking);
         store.set('pm-bookings', arr);
         pushAdminNotification(`${actor.name} ${actor.car} ${cal.branch} ${cal.selDate} ${cal.selTime} 예약 확인 요청`, { bookingId: booking.id });
         logWorkAudit('고객 예약', { name: actor.name, car: actor.car, phone: actor.phone, model: actor.model, branch: cal.branch, service: services.join(', ') || '서비스 미선택', bookingDate: cal.selDate, bookingTime: cal.selTime }, '', memo ? `요청메모: ${memo}` : '', member ? '고객' : '비회원');
@@ -4499,11 +4507,10 @@ function renderServiceStep() {
       return;
     }
     if (!selectionCurrent()) return;
-    const guestPin = !customer ? actor.bookingPin : '';
     const done = `${cal.branch} ${cal.selTime} 예약 신청이 접수되었습니다. 관리자가 확인하면 예약으로 변경됩니다.`;
     cal.selTime = null;
     guestBooking = null;
-    openBookingDoneModal(done, guestPin);
+    openBookingDoneModal(done, !customer);
     } finally {
       bookingSubmitting = false;
       if (submit.isConnected) submit.disabled = false;
@@ -4511,23 +4518,19 @@ function renderServiceStep() {
   });
 }
 
-function openBookingDoneModal(message, guestPin = '') {
+function openBookingDoneModal(message, isGuest) {
   openModal(`
-    <div class="booking-done">
+    <div class="booking-done${isGuest ? ' pm-booking-screen' : ''}">
       <div class="check-mark">✓</div>
       <h3>${esc(message)}</h3>
-      ${guestPin ? `<p class="guest-pin-reminder">예약 확인번호 <strong>${esc(guestPin)}</strong><br><span>전화번호와 함께 비회원 예약조회에 사용하세요.</span></p>` : ''}
     </div>
     <div class="modal-actions">
-      <button type="button" class="modal-submit" id="booking-done-ok">${guestPin ? '예약 조회' : '확인'}</button>
+      <button type="button" class="modal-submit" id="booking-done-ok">확인</button>
     </div>
   `);
   $('#booking-done-ok').addEventListener('click', () => {
-    if (guestPin) openGuestBookingLookupModal();
-    else {
-      closeModal();
-      openMyPageModal();
-    }
+    closeModal();
+    if (!isGuest) openMyPageModal();
   });
 }
 
