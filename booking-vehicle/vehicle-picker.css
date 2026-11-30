@@ -143,14 +143,6 @@
   border-top: 1px solid var(--booking-line);
 }
 .pm-vehicle-footer > button { margin-inline-start: auto; }
-.pm-vehicle-credits {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  color: var(--booking-muted);
-  font-size: .8125rem;
-  text-underline-offset: 3px;
-}
 
 .pm-vehicle-visually-hidden {
   position: absolute;

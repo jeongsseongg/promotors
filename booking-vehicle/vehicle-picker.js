@@ -30,7 +30,6 @@ const pickerMarkup = `
         <p class="pm-vehicle-no-results" role="status" hidden>검색 결과가 없어요.</p>
       </div>
       <footer class="pm-vehicle-footer">
-        <a class="pm-vehicle-credits" href="booking-vehicle/model-photo-credits.html" target="_blank" rel="noopener" hidden>사진 출처</a>
         <button type="button" class="pm-intake-link" data-vehicle-dialog-manual>목록에 없어요 · 직접 입력</button>
         <div class="pm-vehicle-manual-actions" hidden>
           <button type="button" class="pm-intake-link" data-vehicle-list>목록으로</button>
@@ -77,7 +76,6 @@ export function mountVehiclePicker(root, { initialBrand, onSelect }) {
   const results = get('.pm-vehicle-results');
   const empty = get('.pm-vehicle-no-results');
   const list = get('.pm-vehicle-scroll');
-  const credits = get('.pm-vehicle-credits');
   const manualButton = get('[data-vehicle-dialog-manual]');
   const manualActions = get('.pm-vehicle-manual-actions');
   const manualContinue = get('[data-vehicle-manual-continue]');
@@ -163,7 +161,6 @@ export function mountVehiclePicker(root, { initialBrand, onSelect }) {
     searchLabel.textContent = label;
     search.placeholder = example ? `${label} (예: ${example})` : label;
     searchWrap.classList.toggle('is-direct', manual);
-    credits.hidden = manual || !brand || !modelPhotos[brand.id];
     manualButton.hidden = manual;
     manualActions.hidden = !manual;
     get('[data-vehicle-list]').hidden = manual && !!brand && !brand.models.length;
