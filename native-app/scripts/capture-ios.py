@@ -81,14 +81,10 @@ for kind, device in selected:
             time.sleep(3)
             screenshot = output / (name + '.png')
             sim('io', device, 'screenshot', str(screenshot))
-            subprocess.run([str(checker), str(screenshot), titles[screen]], check=True, timeout=30)
-            if screen == 'home':
-                subprocess.run([str(checker), str(screenshot), '예약하기'], check=True, timeout=30)
-            expected = {'mypage': ['BMW 520d', '엔진오일 교환'], 'customer': ['BMW 520d', '엔진오일 교환'],
+            expected = {'home': ['예약하기'], 'mypage': ['BMW 520d', '엔진오일 교환'], 'customer': ['BMW 520d', '엔진오일 교환'],
                         'login': ['회원가입', '아이디 기억하기', '자동로그인'], 'guest-booking': ['벤츠', 'BMW', '아우디'],
                         'admin-mypage': ['오늘 예약', '프로모터스 안산점'], 'branches': ['프로모터스 안산점'], 'work-detail': ['입고', '작업', '차량 상태를 점검'], 'branch-accounts': ['통합관리자 전용', '업체별 계정을 한곳에서']}.get(screen, [])
-            for text in expected:
-                subprocess.run([str(checker), str(screenshot), text], check=True, timeout=30)
+            subprocess.run([str(checker), str(screenshot), titles[screen], *expected], check=True, timeout=120)
             process.terminate()
         if '"operationalRequests":0' not in source.replace(' ', '').replace('\\"', '"'):
             raise RuntimeError('QA production-request check missing')
