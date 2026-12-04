@@ -60,6 +60,6 @@ function QaApp() {
 const styles = StyleSheet.create({
   root: {flex: 1}, footer: {backgroundColor: '#EAF0F9'}, loading: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16},
   error: {fontSize: 18, color: '#B73232'}, qa: {paddingVertical: 4, backgroundColor: '#EAF0F9', alignItems: 'center'},
-  qaText: {fontSize: 11, color: '#071E55'},
+  qaText: {fontSize: 15, fontWeight: '600', color: '#071E55'},
 });
 AppRegistry.registerComponent(appName, () => QaApp);
