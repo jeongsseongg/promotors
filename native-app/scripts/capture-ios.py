@@ -10,8 +10,9 @@ output = root / 'qa-results' / 'ios'
 output.mkdir(parents=True, exist_ok=True)
 app = pathlib.Path(os.environ['RUNNER_TEMP']) / 'IndependentPromotors/Build/Products/Debug-iphonesimulator/Promotors.app'
 checker = pathlib.Path(os.environ['RUNNER_TEMP']) / 'verify-native-screen'
-subprocess.run(['swiftc', str(root / 'scripts/verify-native-screen.swift'), '-o', str(checker)], check=True)
-ongoing_only = os.environ.get('PM_CAPTURE_SCOPE') == 'ongoing'
+subprocess.run(['swiftc', str(root / 'scripts/verify-native-screen.swift'), '-o', str(checker)], check=True, timeout=120)
+scope = os.environ.get('PM_CAPTURE_SCOPE', 'all')
+ongoing_only = scope == 'ongoing'
 
 titles = {'home': '정비예약', 'booking': '예약 지점 선택', 'mypage': '예시 고객님, 안녕하세요', 'admin': '예약관리',
           'notifications': '앱 알림 설정', 'updates': '새 버전이 나왔어요', 'setup': '앱 알림이 연결됐어요',
@@ -19,7 +20,26 @@ titles = {'home': '정비예약', 'booking': '예약 지점 선택', 'mypage': '
           'customer': '예시 고객님, 안녕하세요', 'login': '회원 로그인', 'guest-booking': '수입차 브랜드를 선택하세요', 'admin-mypage': '관리자님, 안녕하세요', 'branches': '매장안내', 'work-detail': '정비 상세', 'branch-accounts': '업체 계정 관리'}
 
 def sim(*args):
-    return subprocess.check_output(['xcrun', 'simctl', *args])
+    timeout = 180 if args[0] == 'bootstatus' else 60
+    return subprocess.check_output(['xcrun', 'simctl', *args], timeout=timeout)
+
+def boot(device):
+    for attempt in range(2):
+        subprocess.run(['xcrun', 'simctl', 'boot', device], check=False, timeout=60)
+        try:
+            sim('bootstatus', device, '-b')
+            return
+        except subprocess.TimeoutExpired:
+            if attempt:
+                raise
+            subprocess.run(['xcrun', 'simctl', 'shutdown', device], check=False, timeout=60)
+
+def capture_plan():
+    if ongoing_only:
+        return [('admin', 'light'), ('customer', 'light')]
+    if scope == 'booking':
+        return [(screen, 'light') for screen in ('home', 'guest-booking', 'booking', 'branches', 'mypage')] + [('booking', 'dark')]
+    return [(screen, 'light') for screen in titles] + [(screen, 'dark') for screen in ('booking', 'mypage')]
 
 devices = json.loads(sim('list', 'devices', 'available', '-j'))
 available = [device for group in devices['devices'].values() for device in group]
@@ -28,17 +48,17 @@ for kind, needle in ([('iphone', 'iPhone')] if ongoing_only else [('iphone', 'iP
     selected.append((kind, next(device['udid'] for device in available if needle in device['name'])))
 results = []
 for kind, device in selected:
-    subprocess.run(['xcrun', 'simctl', 'boot', device], check=False)
-    sim('bootstatus', device, '-b')
+    print(f'Booting {kind} simulator', flush=True)
+    boot(device)
     sim('status_bar', device, 'override', '--time', '9:41', '--dataNetwork', 'wifi', '--wifiMode', 'active', '--wifiBars', '3', '--batteryState', 'charged', '--batteryLevel', '100')
     sim('install', device, str(app))
-    captures = [('admin', 'light'), ('customer', 'light')] if ongoing_only else [(screen, 'light') for screen in titles] + [(screen, 'dark') for screen in ['booking', 'mypage']]
-    for screen, appearance in captures:
+    for screen, appearance in capture_plan():
+        print(f'Capturing {kind}: {screen} ({appearance})', flush=True)
         sim('ui', device, 'appearance', appearance)
         assert sim('ui', device, 'appearance').decode().strip().lower().endswith(appearance), 'System appearance not applied'
         capture_screen = 'guest-booking-entry' if screen == 'guest-booking' else screen
         name = kind + '-' + capture_screen + ('-dark' if appearance == 'dark' else '')
-        subprocess.run(['xcrun', 'simctl', 'terminate', device, 'kr.promotors.app'], capture_output=True)
+        subprocess.run(['xcrun', 'simctl', 'terminate', device, 'kr.promotors.app'], capture_output=True, timeout=30)
         log = output / (name + '.log')
         with log.open('wb') as handle:
             process = subprocess.Popen(['xcrun', 'simctl', 'launch', '--console', device, 'kr.promotors.app', '-PM_NATIVE_QA_SCREEN', screen], stdout=handle, stderr=subprocess.STDOUT)
@@ -56,14 +76,14 @@ for kind, device in selected:
             time.sleep(3)
             screenshot = output / (name + '.png')
             sim('io', device, 'screenshot', str(screenshot))
-            subprocess.run([str(checker), str(screenshot), titles[screen]], check=True)
+            subprocess.run([str(checker), str(screenshot), titles[screen]], check=True, timeout=30)
             if screen == 'home':
-                subprocess.run([str(checker), str(screenshot), '예약하기'], check=True)
+                subprocess.run([str(checker), str(screenshot), '예약하기'], check=True, timeout=30)
             expected = {'mypage': ['BMW 520d', '엔진오일 교환'], 'customer': ['BMW 520d', '엔진오일 교환'],
                         'login': ['회원가입', '아이디 기억하기', '자동로그인'], 'guest-booking': ['벤츠', 'BMW', '아우디'],
                         'admin-mypage': ['오늘 예약', '프로모터스 안산점'], 'branches': ['프로모터스 안산점'], 'work-detail': ['입고', '작업', '차량 상태를 점검'], 'branch-accounts': ['통합관리자 전용', '업체별 계정을 한곳에서']}.get(screen, [])
             for text in expected:
-                subprocess.run([str(checker), str(screenshot), text], check=True)
+                subprocess.run([str(checker), str(screenshot), text], check=True, timeout=30)
             process.terminate()
         if '"operationalRequests":0' not in source.replace(' ', '').replace('\\"', '"'):
             raise RuntimeError('QA production-request check missing')

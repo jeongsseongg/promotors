@@ -34,6 +34,10 @@ on:
         description: 상시알림 수정 검증 시 iOS 캡처 범위만 좁힘 (컴파일·Android·서버 검사 유지)
         type: boolean
         default: false
+      booking_only:
+        description: 예약 수정 시 iOS 캡처를 예약·홈·지점·마이페이지로 제한
+        type: boolean
+        default: false
       android_only:
         description: 안드로이드 검증만 실행 (iOS 빌드와 업로드 제외)
         type: boolean
@@ -184,7 +188,7 @@ jobs:
           xcodebuild -workspace ios/Promotors.xcworkspace -scheme Promotors -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/IndependentPromotors" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/native-ios.log" 2>&1 || { tail -120 "$RUNNER_TEMP/native-ios.log"; exit 1; }
       - name: Capture actual native iPhone and iPad screens
         env:
-          PM_CAPTURE_SCOPE: ${{ inputs.ongoing_only && 'ongoing' || 'all' }}
+          PM_CAPTURE_SCOPE: ${{ inputs.booking_only && 'booking' || inputs.ongoing_only && 'ongoing' || 'all' }}
         run: python3 scripts/capture-ios.py
       - uses: actions/upload-artifact@v4
         if: always()
