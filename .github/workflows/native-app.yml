@@ -158,7 +158,7 @@ jobs:
           retention-days: 7
   ios:
     if: ${{ inputs.android_only != true && inputs.testflight_only != true && inputs.review_only != true }}
-    runs-on: ${{ inputs.booking_only && 'macos-26-intel' || 'macos-26' }}
+    runs-on: ${{ inputs.booking_only && 'macos-15' || 'macos-26' }}
     timeout-minutes: 55
     defaults:
       run:
@@ -175,16 +175,22 @@ jobs:
           ruby-version: '3.3'
           working-directory: native-app
           bundler-cache: true
-      - name: Start iPhone simulator before compilation
+      - name: Select Xcode 26 for booking verification and archive
+        if: ${{ inputs.booking_only }}
+        run: |
+          echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
+          DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer xcodebuild -version
+      - name: Install React Native dependencies
+        run: npm ci --ignore-scripts
+      - name: Install and configure CocoaPods
+        run: |
+          bundle exec pod install --project-directory=ios
+          bundle exec ruby scripts/configure-ios.rb
+      - name: Start iPad simulator before compilation
         if: ${{ inputs.booking_only }}
         env:
           PM_CAPTURE_SCOPE: booking
         run: python3 scripts/capture-ios.py --preboot
-      - name: Install React Native dependencies
-        run: |
-          npm ci --ignore-scripts
-          bundle exec pod install --project-directory=ios
-          bundle exec ruby scripts/configure-ios.rb
       - name: Compile independent iOS app and booking extension
         env:
           ENTRY_FILE: index.qa.js

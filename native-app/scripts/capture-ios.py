@@ -45,9 +45,12 @@ available = available_devices()
 selected = []
 for kind, needle in ([('iphone', 'iPhone')] if ongoing_only else [('iphone', 'iPhone'), ('ipad', 'iPad Pro 13')]):
     selected.append((kind, next(device['udid'] for device in available if needle in device['name'])))
+if scope == 'booking':
+    selected.reverse()
 if '--preboot' in sys.argv:
-    print('Starting the iPhone simulator before compilation', flush=True)
-    sim('boot', selected[0][1])
+    kind, device = selected[0]
+    print(f'Starting the {kind} simulator before compilation', flush=True)
+    sim('boot', device)
     sys.exit(0)
 
 subprocess.run(['swiftc', str(root / 'scripts/verify-native-screen.swift'), '-o', str(checker)], check=True, timeout=120)
