@@ -187,7 +187,7 @@ results = [{'screen': 'setup', 'systemAppearance': 'light', 'nativeViews': True,
 screen_titles = {'home': '정비예약', 'booking': '예약 지점 선택', 'mypage': '예시 고객님, 안녕하세요', 'admin': '예약관리',
                  'notifications': '앱 알림 설정', 'updates': '새 버전이 나왔어요', 'setup-denied': '앱 알림을 켜주세요',
                  'inbox': '프로모터스 알림', 'detail': '예약 상세', 'customer': '예시 고객님, 안녕하세요',
-                 'login': '회원 로그인', 'guest-booking': '정비예약', 'admin-mypage': '관리자님, 안녕하세요', 'branches': '매장안내', 'work-detail': '정비 상세', 'branch-accounts': '업체 계정 관리'}
+                 'login': '회원 로그인', 'guest-booking': '수입차 브랜드를 선택하세요', 'admin-mypage': '관리자님, 안녕하세요', 'branches': '매장안내', 'work-detail': '정비 상세', 'branch-accounts': '업체 계정 관리'}
 for screen, label in screen_titles.items():
     adb('shell', 'am', 'force-stop', 'kr.promotors.app')
     adb('shell', 'am', 'start', '-n', 'kr.promotors.app/.MainActivity', '--es', 'qaScreen', screen)
@@ -207,9 +207,17 @@ for screen, label in screen_titles.items():
         assert 'android.widget.EditText' in source, 'Native login text input absent'
     if screen == 'guest-booking':
         save('guest-booking-entry', source)
-        tap('비회원 예약', source)
-        source = wait_for('예약 확인하기')
-        assert all(value in source for value in ['비회원 예약', '프로모터스 안산점', '프로모터스 새솔점', '프로모터스 부천점'])
+        assert all(value in source for value in ['벤츠', 'BMW', '아우디', '브랜드 검색'])
+        tap('벤츠', source)
+        source = wait_for('모델을 선택해 주세요')
+        assert all(value in source for value in ['E-Class', 'C-Class', 'GLC-Class'])
+        save('guest-booking-models', source)
+        tap('E-Class', source)
+        source = wait_for('연식을 입력하세요')
+        assert '벤츠 E-Class' in source and '예: 2022' in source
+        tap('다음', source)
+        source = wait_for('차량번호를 입력하세요')
+        assert '예약 확인번호' not in source and '전화번호' not in source
     if screen == 'branches':
         source = wait_for('프로모터스 안산점 사진 1 크게 보기')
         tap('프로모터스 안산점 다음 사진', source)
