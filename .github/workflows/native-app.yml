@@ -156,9 +156,14 @@ jobs:
             native-app/android/app/build/generated/sourcemaps/react/release/*.map
             native-app/qa-results/**
           retention-days: 7
-  ios:
+  ios-checks:
+    name: iOS screens (${{ matrix.device }})
     if: ${{ inputs.android_only != true && inputs.testflight_only != true && inputs.review_only != true }}
     runs-on: ${{ inputs.booking_only && 'macos-15' || 'macos-26' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJSON(inputs.booking_only && '["iphone", "ipad"]' || '["all"]') }}
     timeout-minutes: 55
     defaults:
       run:
@@ -175,7 +180,7 @@ jobs:
           ruby-version: '3.3'
           working-directory: native-app
           bundler-cache: true
-      - name: Select Xcode 26 for booking verification and archive
+      - name: Select Xcode 26 for booking verification
         if: ${{ inputs.booking_only }}
         run: |
           echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
@@ -186,11 +191,12 @@ jobs:
         run: |
           bundle exec pod install --project-directory=ios
           bundle exec ruby scripts/configure-ios.rb
-      - name: Start iPad simulator before compilation
+      - name: Start the selected simulator before compilation
         if: ${{ inputs.booking_only }}
         continue-on-error: true
         env:
           PM_CAPTURE_SCOPE: booking
+          PM_CAPTURE_DEVICE: ${{ matrix.device }}
         run: python3 scripts/capture-ios.py --preboot
       - name: Compile independent iOS app and booking extension
         env:
@@ -198,18 +204,45 @@ jobs:
           FORCE_BUNDLING: '1'
         run: |
           xcodebuild -workspace ios/Promotors.xcworkspace -scheme Promotors -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/IndependentPromotors" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/native-ios.log" 2>&1 || { tail -120 "$RUNNER_TEMP/native-ios.log"; exit 1; }
-      - name: Capture actual native iPhone and iPad screens
+      - name: Capture actual native booking screens
         env:
           PM_CAPTURE_SCOPE: ${{ inputs.booking_only && 'booking' || inputs.ongoing_only && 'ongoing' || 'all' }}
+          PM_CAPTURE_DEVICE: ${{ matrix.device }}
         run: python3 scripts/capture-ios.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: independent-ios
+          name: ${{ matrix.device == 'all' && 'independent-ios' || format('independent-ios-{0}', matrix.device) }}
           path: |
             native-app/qa-results/**
             ${{ runner.temp }}/native-ios.log
           retention-days: 7
+
+  ios:
+    needs: [server, ios-checks]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.archive }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: native-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+          cache: npm
+          cache-dependency-path: native-app/package-lock.json
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          working-directory: native-app
+          bundler-cache: true
+      - name: Install and configure production native dependencies
+        run: |
+          npm ci --ignore-scripts
+          bundle exec pod install --project-directory=ios
+          bundle exec ruby scripts/configure-ios.rb
       - name: Install existing distribution identity
         if: github.event_name == 'workflow_dispatch' && inputs.archive
         env:

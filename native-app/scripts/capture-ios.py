@@ -47,11 +47,13 @@ def capture_plan():
     return [(screen, 'light') for screen in titles] + [(screen, 'dark') for screen in ('booking', 'mypage')]
 
 available = available_devices()
+target_device = os.environ.get('PM_CAPTURE_DEVICE', 'all')
 selected = []
 for kind, needle in ([('iphone', 'iPhone')] if ongoing_only else [('iphone', 'iPhone'), ('ipad', 'iPad Pro 13')]):
-    selected.append((kind, next(device['udid'] for device in available if needle in device['name'])))
-if scope == 'booking':
-    selected.reverse()
+    if target_device in ('all', kind):
+        selected.append((kind, next(device['udid'] for device in available if needle in device['name'])))
+if not selected:
+    raise ValueError('No simulator selected for capture')
 if '--preboot' in sys.argv:
     kind, device = selected[0]
     print(f'Starting the {kind} simulator before compilation', flush=True)
@@ -71,10 +73,9 @@ for kind, device in selected:
         assert sim('ui', device, 'appearance').decode().strip().lower().endswith(appearance), 'System appearance not applied'
         capture_screen = 'guest-booking-entry' if screen == 'guest-booking' else screen
         name = kind + '-' + capture_screen + ('-dark' if appearance == 'dark' else '')
-        subprocess.run(['xcrun', 'simctl', 'terminate', device, 'kr.promotors.app'], capture_output=True, timeout=30)
         log = output / (name + '.log')
         with log.open('wb') as handle:
-            process = subprocess.Popen(['xcrun', 'simctl', 'launch', '--console', device, 'kr.promotors.app', '-PM_NATIVE_QA_SCREEN', screen], stdout=handle, stderr=subprocess.STDOUT)
+            process = subprocess.Popen(['xcrun', 'simctl', 'launch', '--console', '--terminate-running-process', device, 'kr.promotors.app', '-PM_NATIVE_QA_SCREEN', screen], stdout=handle, stderr=subprocess.STDOUT)
             ready = False
             for _ in range(40):
                 time.sleep(2)
