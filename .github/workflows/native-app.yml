@@ -175,6 +175,11 @@ jobs:
           ruby-version: '3.3'
           working-directory: native-app
           bundler-cache: true
+      - name: Start iPhone simulator before compilation
+        if: ${{ inputs.booking_only }}
+        env:
+          PM_CAPTURE_SCOPE: booking
+        run: python3 scripts/capture-ios.py --preboot
       - name: Install React Native dependencies
         run: |
           npm ci --ignore-scripts

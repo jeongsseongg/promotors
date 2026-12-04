@@ -3,6 +3,7 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
 import time
 
 root = pathlib.Path(__file__).resolve().parents[1]
@@ -10,7 +11,6 @@ output = root / 'qa-results' / 'ios'
 output.mkdir(parents=True, exist_ok=True)
 app = pathlib.Path(os.environ['RUNNER_TEMP']) / 'IndependentPromotors/Build/Products/Debug-iphonesimulator/Promotors.app'
 checker = pathlib.Path(os.environ['RUNNER_TEMP']) / 'verify-native-screen'
-subprocess.run(['swiftc', str(root / 'scripts/verify-native-screen.swift'), '-o', str(checker)], check=True, timeout=120)
 scope = os.environ.get('PM_CAPTURE_SCOPE', 'all')
 ongoing_only = scope == 'ongoing'
 
@@ -20,19 +20,19 @@ titles = {'home': '정비예약', 'booking': '예약 지점 선택', 'mypage': '
           'customer': '예시 고객님, 안녕하세요', 'login': '회원 로그인', 'guest-booking': '수입차 브랜드를 선택하세요', 'admin-mypage': '관리자님, 안녕하세요', 'branches': '매장안내', 'work-detail': '정비 상세', 'branch-accounts': '업체 계정 관리'}
 
 def sim(*args):
-    timeout = 180 if args[0] == 'bootstatus' else 60
-    return subprocess.check_output(['xcrun', 'simctl', *args], timeout=timeout)
+    return subprocess.check_output(['xcrun', 'simctl', *args], timeout=90)
+
+def available_devices():
+    devices = json.loads(sim('list', 'devices', 'available', '-j'))
+    return [device for group in devices['devices'].values() for device in group]
 
 def boot(device):
-    for attempt in range(2):
-        subprocess.run(['xcrun', 'simctl', 'boot', device], check=False, timeout=60)
-        try:
-            sim('bootstatus', device, '-b')
-            return
-        except subprocess.TimeoutExpired:
-            if attempt:
-                raise
-            subprocess.run(['xcrun', 'simctl', 'shutdown', device], check=False, timeout=60)
+    try:
+        subprocess.run(['xcrun', 'simctl', 'bootstatus', device, '-b'], check=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        if not any(item['udid'] == device and item['state'] == 'Booted' for item in available_devices()):
+            raise
+        print('Simulator is booted. Checking application readiness directly.', flush=True)
 
 def capture_plan():
     if ongoing_only:
@@ -41,11 +41,16 @@ def capture_plan():
         return [(screen, 'light') for screen in ('home', 'guest-booking', 'booking', 'branches', 'mypage')] + [('booking', 'dark')]
     return [(screen, 'light') for screen in titles] + [(screen, 'dark') for screen in ('booking', 'mypage')]
 
-devices = json.loads(sim('list', 'devices', 'available', '-j'))
-available = [device for group in devices['devices'].values() for device in group]
+available = available_devices()
 selected = []
 for kind, needle in ([('iphone', 'iPhone')] if ongoing_only else [('iphone', 'iPhone'), ('ipad', 'iPad Pro 13')]):
     selected.append((kind, next(device['udid'] for device in available if needle in device['name'])))
+if '--preboot' in sys.argv:
+    print('Starting the iPhone simulator before compilation', flush=True)
+    sim('boot', selected[0][1])
+    sys.exit(0)
+
+subprocess.run(['swiftc', str(root / 'scripts/verify-native-screen.swift'), '-o', str(checker)], check=True, timeout=120)
 results = []
 for kind, device in selected:
     print(f'Booting {kind} simulator', flush=True)
