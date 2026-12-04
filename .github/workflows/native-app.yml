@@ -188,6 +188,7 @@ jobs:
           bundle exec ruby scripts/configure-ios.rb
       - name: Start iPad simulator before compilation
         if: ${{ inputs.booking_only }}
+        continue-on-error: true
         env:
           PM_CAPTURE_SCOPE: booking
         run: python3 scripts/capture-ios.py --preboot

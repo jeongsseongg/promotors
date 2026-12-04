@@ -23,7 +23,12 @@ def sim(*args):
     return subprocess.check_output(['xcrun', 'simctl', *args], timeout=90)
 
 def available_devices():
-    devices = json.loads(sim('list', 'devices', 'available', '-j'))
+    try:
+        listing = sim('list', 'devices', 'available', '-j')
+    except subprocess.TimeoutExpired:
+        print('Simulator list timed out; retrying on this runner.', flush=True)
+        listing = sim('list', 'devices', 'available', '-j')
+    devices = json.loads(listing)
     return [device for group in devices['devices'].values() for device in group]
 
 def boot(device):
