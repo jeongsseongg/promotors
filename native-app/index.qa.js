@@ -1,3 +1,4 @@
+import 'react-native-get-random-values';
 import React, {useEffect, useState} from 'react';
 import {ActivityIndicator, AppRegistry, Image, LogBox, NativeModules, Platform, StyleSheet, Text, View} from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';

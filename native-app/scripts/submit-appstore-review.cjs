@@ -5,7 +5,7 @@ const APP = '6810716100';
 const BUNDLE = 'kr.promotors.app';
 const release = require('../release.json');
 const TARGET = {version: release.version, build: String(release.iosBuild)};
-const NOTES = '프로모터스 시그니처 색상으로 정비·알림 화면을 통일했습니다.\n통합관리자가 업체별 계정과 담당 지점을 지정할 수 있습니다.\n업체 아이디 로그인과 자동 알림 연결 안내를 추가했습니다.';
+const NOTES = '수입차 브랜드와 모델을 사진으로 찾아 선택할 수 있어요.\n정비 항목을 선택한 뒤 예약 내역을 확인하고 신청할 수 있어요.';
 const mode = process.env.PM_REVIEW_MODE || 'inspect';
 const accepted = new Set(['WAITING_FOR_REVIEW', 'IN_REVIEW', 'PENDING_DEVELOPER_RELEASE', 'PENDING_APPLE_RELEASE', 'PROCESSING_FOR_APP_STORE', 'READY_FOR_SALE', 'READY_FOR_DISTRIBUTION']);
 function check(value, code) { if (!value) throw Error(code); }

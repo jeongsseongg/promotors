@@ -32,7 +32,8 @@ export interface BookingInput {
   memo?: string; couponAssignmentId?: string; couponName?: string;
 }
 export interface GuestBookingInput extends BookingInput {
-  name: string; phone: string; car: string; model: string; bookingPin: string;
+  name: string; phone: string; car: string; model: string;
+  bookingPin?: string; privacyConsent?: boolean; vehicleYear?: number;
 }
 export interface BranchDay { open: boolean; start: string; end: string }
 export interface BranchSchedule extends JsonRecord {
