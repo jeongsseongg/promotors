@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 root = pathlib.Path(__file__).resolve().parents[1]
 output = root / 'qa-results' / 'android'
 output.mkdir(parents=True, exist_ok=True)
+booking_scope = os.environ.get('PM_CAPTURE_SCOPE') == 'booking'
 
 def adb(*args):
     return subprocess.check_output(['adb', *args])
@@ -163,31 +164,62 @@ def set_appearance(mode):
     assert observed.endswith(mode), 'System night mode not applied: ' + observed
 
 
+def verify_automatic_permissions():
+    adb('shell', 'pm', 'revoke', 'kr.promotors.app', 'android.permission.POST_NOTIFICATIONS')
+    adb('shell', 'pm', 'clear-permission-flags', 'kr.promotors.app', 'android.permission.POST_NOTIFICATIONS', 'user-set', 'user-fixed')
+    adb('shell', 'am', 'start', '-n', 'kr.promotors.app/.MainActivity', '--es', 'qaScreen', 'setup', '--ez', 'requestOsPermission', 'true')
+    # Verify that a signed-in session requests notification permission without a connection-button tap.
+    source = wait_for('com.android.permissioncontroller')
+    assert '프로모터스' in source, 'Native permission does not identify the app'
+    assert '알림을 보내' in source or 'notifications' in source.lower(), 'Notification permission text absent'
+    save('os-notification-permission', source)
+    allow = next(node for node in ET.fromstring(source).iter('node') if node.get('resource-id', '').endswith('/permission_allow_button'))
+    tap(allow.get('resource-id'), source)
+    source = wait_for('앱 알림이 연결됐어요')
+    assert '알림 설정' in source and '실제 발송 없음' in source
+    save('automatic-notification-connected', source)
+    tap('알림 설정', source)
+    source = wait_for('앱 알림 설정')
+    assert '연결됨' in source and '테스트 알림 보내기' in source
+    save('automatic-notification-settings', source)
+    return {'screen': 'setup', 'systemAppearance': 'light', 'nativeViews': True, 'webViewCount': 0, 'automaticOsPermission': True, 'allowImmediatelyConnected': True, 'settingsOpened': True}
+
+
+def choose_booking_time(source, action):
+    today = adb('shell', 'date', '+%Y.%m.%d').decode().strip()
+    def future_day(xml):
+        dates = [node.get('content-desc', '') for node in ET.fromstring(xml).iter('node') if node.get('enabled') == 'true']
+        return next((day for day in dates if re.fullmatch(r'\d{4}\.\d{2}\.\d{2}', day) and day > today), None)
+    selected = future_day(source)
+    if not selected:
+        tap('다음 달', source)
+        year, month, _ = map(int, today.split('.'))
+        next_month = f'{year + (month == 12)}. {1 if month == 12 else month + 1:02}'
+        source = wait_for(next_month)
+        selected = future_day(source)
+    assert selected, 'No future reservation date was available in QA'
+    tap(selected, source)
+    source = wait_for(selected + ' 예약 시간 선택')
+    tap('10:00', source)
+    source = hierarchy()
+    if action not in source:
+        window = next(ET.fromstring(source).iter('node'))
+        x1, y1, x2, y2 = map(int, re.findall(r'\d+', window.get('bounds')))
+        x = str((x1 + x2) // 2)
+        adb('shell', 'input', 'swipe', x, str((y1 + 4 * y2) // 5), x, str((4 * y1 + y2) // 5), '360')
+    tap(action, wait_for(action))
+
+
 set_appearance('no')
 adb('install', '-r', str(root / 'android/app/build/outputs/apk/debug/app-debug.apk'))
 adb('install', '-r', str(root / 'android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk'))
-adb('shell', 'pm', 'revoke', 'kr.promotors.app', 'android.permission.POST_NOTIFICATIONS')
-adb('shell', 'pm', 'clear-permission-flags', 'kr.promotors.app', 'android.permission.POST_NOTIFICATIONS', 'user-set', 'user-fixed')
-adb('shell', 'am', 'start', '-n', 'kr.promotors.app/.MainActivity', '--es', 'qaScreen', 'setup', '--ez', 'requestOsPermission', 'true')
-# A signed-in native session must request OS permission without any connect-button tap.
-source = wait_for('com.android.permissioncontroller')
-assert '프로모터스' in source, 'Native permission does not identify the app'
-assert '알림을 보내' in source or 'notifications' in source.lower(), 'Notification permission text absent'
-save('os-notification-permission', source)
-allow = next(node for node in ET.fromstring(source).iter('node') if node.get('resource-id', '').endswith('/permission_allow_button'))
-tap(allow.get('resource-id'), source)
-source = wait_for('앱 알림이 연결됐어요')
-assert '알림 설정' in source and '실제 발송 없음' in source
-save('automatic-notification-connected', source)
-tap('알림 설정', source)
-source = wait_for('앱 알림 설정')
-assert '연결됨' in source and '테스트 알림 보내기' in source
-save('automatic-notification-settings', source)
-results = [{'screen': 'setup', 'systemAppearance': 'light', 'nativeViews': True, 'webViewCount': 0, 'automaticOsPermission': True, 'allowImmediatelyConnected': True, 'settingsOpened': True}]
+results = [] if booking_scope else [verify_automatic_permissions()]
 screen_titles = {'home': '정비예약', 'booking': '예약 지점 선택', 'mypage': '예시 고객님, 안녕하세요', 'admin': '예약관리',
                  'notifications': '앱 알림 설정', 'updates': '새 버전이 나왔어요', 'setup-denied': '앱 알림을 켜주세요',
                  'inbox': '프로모터스 알림', 'detail': '예약 상세', 'customer': '예시 고객님, 안녕하세요',
                  'login': '회원 로그인', 'guest-booking': '예약 지점 선택', 'admin-mypage': '관리자님, 안녕하세요', 'branches': '매장안내', 'work-detail': '정비 상세', 'branch-accounts': '업체 계정 관리'}
+if booking_scope:
+    screen_titles = {screen: screen_titles[screen] for screen in ['home', 'booking', 'guest-booking', 'mypage', 'login', 'branches']}
 for screen, label in screen_titles.items():
     adb('shell', 'am', 'force-stop', 'kr.promotors.app')
     adb('shell', 'am', 'start', '-n', 'kr.promotors.app/.MainActivity', '--es', 'qaScreen', screen)
@@ -208,29 +240,7 @@ for screen, label in screen_titles.items():
     if screen == 'guest-booking':
         assert '브랜드 검색' not in source
         tap('프로모터스 안산점', source)
-        source = wait_for('방문 날짜와 시간 선택')
-        today = adb('shell', 'date', '+%Y.%m.%d').decode().strip()
-        def future_day(xml):
-            dates = [node.get('content-desc', '') for node in ET.fromstring(xml).iter('node') if node.get('enabled') == 'true']
-            return next((day for day in dates if re.fullmatch(r'\d{4}\.\d{2}\.\d{2}', day) and day > today), None)
-        selected = future_day(source)
-        if not selected:
-            tap('다음 달', source)
-            year, month, _ = map(int, today.split('.'))
-            next_month = f'{year + (month == 12)}.{1 if month == 12 else month + 1:02}'
-            source = wait_for(next_month)
-            selected = future_day(source)
-        assert selected, 'No future reservation date was available in QA'
-        tap(selected, source)
-        source = wait_for(selected + ' 예약 시간 선택')
-        tap('10:00', source)
-        source = hierarchy()
-        if '차량 선택' not in source:
-            window = next(ET.fromstring(source).iter('node'))
-            x1, y1, x2, y2 = map(int, re.findall(r'\d+', window.get('bounds')))
-            x = str((x1 + x2) // 2)
-            adb('shell', 'input', 'swipe', x, str((y1 + 4 * y2) // 5), x, str((4 * y1 + y2) // 5), '360')
-        tap('차량 선택', wait_for('차량 선택'))
+        choose_booking_time(wait_for('방문 날짜와 시간 선택'), '차량 선택')
         source = wait_for('수입차 브랜드를 선택하세요')
         save('guest-booking-entry', source)
         assert all(value in source for value in ['벤츠', 'BMW', '아우디', '브랜드 검색'])
@@ -323,7 +333,13 @@ for screen, label in screen_titles.items():
         assert '새 버전이 나왔어요' not in dismissed, 'Dismissed update still blocks the app'
     if screen == 'booking':
         tap('프로모터스 안산점', source)
-        save('booking-calendar', wait_for('다음 달'))
+        source = wait_for('다음 달')
+        save('booking-calendar', source)
+        if booking_scope:
+            choose_booking_time(source, '정비 항목 선택')
+            source = wait_for('엔진오일 교환', ('BMW 520d', '정비 항목 선택'))
+            assert '브랜드 검색' not in source and '전화번호' not in source
+            save('member-booking-services', source)
     if screen == 'admin':
         adb('shell', 'pm', 'grant', 'kr.promotors.app', 'android.permission.POST_NOTIFICATIONS')
         tap('상시알림 예시', source)
@@ -359,5 +375,5 @@ set_appearance('no')
 logs = adb('logcat', '-d', '-s', 'ReactNativeJS').decode('utf8')
 assert 'PROMOTORS_NATIVE_QA_READY' in logs, 'Native QA readiness marker absent'
 assert not re.search(r'operationalRequests["\\: ]+[1-9]', logs), 'QA made a production network request'
-(output / 'verification.json').write_text(json.dumps({'screens': results, 'osPermissionApp': '프로모터스', 'automaticPermissionAndConnection': True, 'guestBookingEntryAndBranchSelection': True, 'branchGalleryPagingAndViewer': True, 'operationalRequests': 0, 'physicalPushDelivery': 'not-tested', 'emulatorLauncherRecoveries': launcher_recoveries, 'notificationDrawerRecoveries': notification_drawer_recoveries}, ensure_ascii=False, indent=2), encoding='utf8')
-print('Independent Android native UI and OS permission verified; no real push sent.')
+(output / 'verification.json').write_text(json.dumps({'scope': 'booking' if booking_scope else 'all', 'screens': results, 'osPermissionApp': 'not-tested' if booking_scope else '프로모터스', 'automaticPermissionAndConnection': 'not-tested' if booking_scope else True, 'guestBookingEntryAndBranchSelection': True, 'memberRegisteredVehicle': True if booking_scope else 'not-tested', 'branchGalleryPagingAndViewer': True, 'operationalRequests': 0, 'physicalPushDelivery': 'not-tested', 'emulatorLauncherRecoveries': launcher_recoveries, 'notificationDrawerRecoveries': notification_drawer_recoveries}, ensure_ascii=False, indent=2), encoding='utf8')
+print('Independent Android native UI verified; no real push sent.')

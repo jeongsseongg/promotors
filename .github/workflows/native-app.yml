@@ -35,7 +35,7 @@ on:
         type: boolean
         default: false
       booking_only:
-        description: 예약 수정 시 iOS 캡처를 예약·홈·지점·마이페이지로 제한
+        description: 예약 수정 시 기기 캡처를 예약과 인접 화면으로 제한
         type: boolean
         default: false
       android_only:
@@ -126,6 +126,8 @@ jobs:
           fi
       - name: Run independent native app on Android
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PM_CAPTURE_SCOPE: ${{ inputs.booking_only && 'booking' || 'all' }}
         with:
           api-level: 35
           target: google_apis
