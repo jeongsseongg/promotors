@@ -27,9 +27,11 @@ export interface Booking extends JsonRecord {
   car?: string; model?: string; services?: string[]; memo?: string;
   mileage?: number | string; createdAt?: string; cancelledAt?: string; cancelledBy?: string;
 }
+export interface MemberVehicle { id: string; car: string; model: string }
+
 export interface BookingInput {
   id?: string; branch: string; date: string; time: string; services: string[];
-  memo?: string; couponAssignmentId?: string; couponName?: string;
+  memo?: string; couponAssignmentId?: string; couponName?: string; vehicleId?: string;
 }
 export interface GuestBookingInput extends BookingInput {
   name: string; phone: string; car: string; model: string;

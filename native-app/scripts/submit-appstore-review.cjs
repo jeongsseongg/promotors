@@ -5,7 +5,7 @@ const APP = '6810716100';
 const BUNDLE = 'kr.promotors.app';
 const release = require('../release.json');
 const TARGET = {version: release.version, build: String(release.iosBuild)};
-const NOTES = '지점과 방문 일정을 먼저 선택할 수 있어요.\n회원은 등록한 차량으로 바로 예약하고, 내 차량을 등록하거나 수정할 때 브랜드와 모델을 사진으로 찾을 수 있어요.';
+const NOTES = '방문 시간을 고르면 바로 다음 단계로 이동하고, 정비 항목을 한 줄씩 볼 수 있어요.\n회원은 정비 항목을 고르면서 예약 차량을 변경하거나 새 차량을 등록할 수 있어요.';
 const mode = process.env.PM_REVIEW_MODE || 'inspect';
 const accepted = new Set(['WAITING_FOR_REVIEW', 'IN_REVIEW', 'PENDING_DEVELOPER_RELEASE', 'PENDING_APPLE_RELEASE', 'PROCESSING_FOR_APP_STORE', 'READY_FOR_SALE', 'READY_FOR_DISTRIBUTION']);
 function check(value, code) { if (!value) throw Error(code); }

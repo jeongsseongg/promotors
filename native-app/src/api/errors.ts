@@ -32,6 +32,7 @@ const messages: Record<string, string> = {
   INVALID_ID: '아이디는 영문·숫자와 마침표·밑줄·하이픈으로 4~40자 입력해 주세요.',
   DUPLICATE_ADMIN_PASSWORD: '다른 관리자와 다른 비밀번호를 사용해 주세요.',
   BRANCH_ACCOUNTS_NOT_READY: '업체 계정 기능을 준비 중입니다. 기존 관리자 로그인은 계속 이용할 수 있어요.',
+  VEHICLE_NOT_FOUND: '예약 차량을 다시 선택해 주세요.', VEHICLE_LIMIT: '등록 가능한 차량 수를 초과했습니다.',
   DUPLICATE_ID: '이미 가입된 아이디입니다.', DUPLICATE_CAR: '이미 가입된 차량번호입니다.',
   ALREADY_ENTERED: '이미 응모한 이벤트입니다.', INVALID_PAYLOAD: '입력한 정보를 확인해 주세요.',
   INVALID_RESPONSE: '서버 응답을 확인하지 못했습니다. 다시 시도해 주세요.',

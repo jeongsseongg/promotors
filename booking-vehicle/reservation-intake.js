@@ -1,5 +1,4 @@
 import { mountVehiclePicker } from './vehicle-picker.js';
-import './reservation-review.js';
 
 const contactFields = [
   {
@@ -55,7 +54,7 @@ export function mount(root, { initial = {}, purpose = 'booking', onComplete, onB
 
   function complete() {
     const { selection, year } = draft.vehicle;
-    onComplete({ ...draft, model: year ? selection.model + ' · ' + year + '년식' : selection.model });
+    return onComplete({ ...draft, model: year ? selection.model + ' · ' + year + '년식' : selection.model });
   }
 
   function setStage(html) {
@@ -168,8 +167,9 @@ export function mount(root, { initial = {}, purpose = 'booking', onComplete, onB
       saveInputs();
       showYear();
     });
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
       event.preventDefault();
+      if (submit.disabled) return;
       const invalid = fields.slice(0, lastVisible + 1).find(field => !field.valid(valueOf(field)));
       if (invalid) {
         feedback(invalid.input, invalid.error);
@@ -182,7 +182,10 @@ export function mount(root, { initial = {}, purpose = 'booking', onComplete, onB
         return;
       }
       saveInputs();
-      complete();
+      submit.disabled = true;
+      try { await complete(); }
+      catch (error) { feedback(fields[0].input, error.message || '차량을 등록하지 못했습니다.'); }
+      finally { submit.disabled = false; }
     });
     if (fields.every(field => field.valid(valueOf(field)))) lastVisible = fields.length - 1;
     revealAvailable();

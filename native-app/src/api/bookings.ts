@@ -14,7 +14,7 @@ export function createBookingService(rpc: RpcClient, session: SessionService, id
     requireValue(input.branch && /^\d{4}\.\d{2}\.\d{2}$/.test(input.date) && /^\d{2}:\d{2}$/.test(input.time));
     const booking = await rpc.call<Booking>('pm_member_booking_create', {
       p_booking: { id: input.id || id(), branch: input.branch, date: input.date, time: input.time,
-        services: input.services, memo: input.memo, couponAssignmentId: input.couponAssignmentId,
+        services: input.services, memo: input.memo, vehicleId: input.vehicleId, couponAssignmentId: input.couponAssignmentId,
         couponName: input.couponName, status: '신규' }, p_page_url: NATIVE_SOURCE,
     });
     requireValue(booking && typeof booking.id === 'string', 'INVALID_RESPONSE');

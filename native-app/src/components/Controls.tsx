@@ -18,10 +18,12 @@ export function Field({label, error, hideLabel, ...props}: TextInputProps & {lab
     {error ? <Text accessibilityRole="alert" style={ui.error}>{error}</Text> : null}
   </View>;
 }
-export function Choice({label, selected, onPress, disabled, compact, appearance}: {label: string; selected: boolean; onPress: () => void; disabled?: boolean; compact?: boolean; appearance?: 'branch' | 'slot'}) {
+export function Choice({label, selected, onPress, disabled, compact, appearance}: {label: string; selected: boolean; onPress: () => void; disabled?: boolean; compact?: boolean; appearance?: 'branch' | 'slot' | 'service'}) {
   return <Pressable accessibilityRole="button" accessibilityState={{selected, disabled: !!disabled}} disabled={disabled}
-    onPress={onPress} style={[styles.choice, selected && styles.choiceSelected, appearance === 'branch' && styles.branchChoice, appearance === 'slot' && styles.slotChoice, compact && styles.compactChoice, disabled && styles.disabled]}>
-    <Text style={[styles.choiceText, selected && styles.choiceSelectedText, appearance === 'branch' && styles.branchChoiceText, appearance === 'slot' && styles.slotChoiceText, appearance === 'slot' && selected && styles.slotChoiceSelectedText, compact && styles.compactChoiceText]}>{label}</Text>
+    onPress={onPress} style={[styles.choice, selected && styles.choiceSelected, appearance === 'branch' && styles.branchChoice, appearance === 'slot' && styles.slotChoice, appearance === 'service' && styles.serviceChoice,
+      appearance === 'service' && selected && styles.serviceSelected, compact && styles.compactChoice, disabled && styles.disabled]}>
+    {appearance === 'service' ? <View accessible={false} style={[styles.check, selected && styles.checked]}>{selected ? <Text style={styles.checkmark}>✓</Text> : null}</View> : null}
+    <Text style={[styles.choiceText, selected && styles.choiceSelectedText, appearance === 'branch' && styles.branchChoiceText, appearance === 'slot' && styles.slotChoiceText, appearance === 'slot' && selected && styles.slotChoiceSelectedText, appearance === 'service' && styles.serviceText, compact && styles.compactChoiceText]}>{label}</Text>
   </Pressable>;
 }
 export function MenuRow({title, detail, onPress, danger, icon, compact, brand, badge, selected, last}: {title: string; detail?: string; onPress: () => void; danger?: boolean; icon?: ImageSourcePropType; compact?: boolean; brand?: boolean; badge?: string; selected?: boolean; last?: boolean}) {
@@ -53,6 +55,12 @@ const styles = StyleSheet.create({
   branchChoiceText: {fontFamily: font.bold, fontSize: 17, lineHeight: 25},
   slotChoice: {minHeight: 44, borderRadius: 8, paddingHorizontal: 2, paddingVertical: 9},
   slotChoiceText: {fontFamily: font.medium, fontSize: 13, lineHeight: 18, textAlign: 'center'}, slotChoiceSelectedText: {fontFamily: font.bold, color: color.yellow},
+  serviceChoice: {minHeight: 52, borderRadius: 12, flexDirection: 'row', justifyContent: 'flex-start', gap: 12},
+  serviceSelected: {backgroundColor: color.softNavy, borderColor: color.navy},
+  serviceText: {flex: 1, fontSize: 16, lineHeight: 23, color: color.text},
+  check: {width: 20, height: 20, borderWidth: 1, borderRadius: 5, borderColor: color.muted, alignItems: 'center', justifyContent: 'center'},
+  checked: {backgroundColor: color.navy, borderColor: color.navy},
+  checkmark: {color: color.surface, fontFamily: font.bold, fontSize: 13},
   compactChoice: {minHeight: 44, paddingHorizontal: 0, paddingVertical: 0, borderWidth: 0, borderRadius: 0, backgroundColor: color.surface},
   compactChoiceText: {fontFamily: font.regular, fontSize: 13, color: color.muted},
   choiceText: {fontFamily: font.semibold, fontSize: 16, color: color.navy}, choiceSelectedText: {color: color.surface},

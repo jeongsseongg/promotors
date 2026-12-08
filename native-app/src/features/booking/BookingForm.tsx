@@ -22,12 +22,11 @@ export function GuestReview({guest, input, agreed, onAgree}: {guest: VehicleDraf
     <Text style={ui.muted}>연락처는 예약 확인과 방문 안내에 사용해요.</Text>
   </View>;
 }
-export function ServiceFields({products, selected, onSelect, memo, onMemo, guest}: {products: JsonRecord[]; selected: string[]; onSelect: (value: string[]) => void; memo: string; onMemo: (value: string) => void; guest?: boolean}) {
+export function ServiceFields({products, selected, onSelect, memo, onMemo}: {products: JsonRecord[]; selected: string[]; onSelect: (value: string[]) => void; memo: string; onMemo: (value: string) => void}) {
   const options = [...new Set([...products.map(row => String(row.name || '')).filter(Boolean), '기타'])];
   const toggle = (name: string) => onSelect(selected.includes(name) ? selected.filter(v => v !== name) : [...selected, name]);
-  return <View style={ui.stack}>{guest ? null : <Text style={ui.heading}>어떤 정비가 필요하세요?</Text>}
-    <View style={ui.wrap}>{options.map(name => <Choice key={name} label={name} selected={selected.includes(name)} onPress={() => toggle(name)}/>)}</View>
+  return <View style={ui.stack}>
+    <View style={ui.stack}>{options.map(name => <Choice key={name} label={name} appearance="service" selected={selected.includes(name)} onPress={() => toggle(name)}/>)}</View>
     <Field label="요청사항" placeholder="증상이나 요청사항을 알려주세요." multiline value={memo} onChangeText={onMemo} maxLength={2000}/>
-    {guest ? null : <Text style={ui.muted}>방문 일정만 신청합니다. 정비 항목과 금액은 매장에서 상담 후 결정합니다.</Text>}
   </View>;
 }

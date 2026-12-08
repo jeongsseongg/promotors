@@ -1,7 +1,7 @@
 import { NATIVE_SOURCE, type RpcClient } from './client';
 import { requireValue } from './errors';
 import type { SessionService } from '../auth/session';
-import type { AccountContent, Booking, Inquiry, JsonRecord, MemberProfile, Promotions, ServiceRun } from '../domain/types';
+import type { AccountContent, Booking, Inquiry, JsonRecord, MemberProfile, MemberVehicle, Promotions, ServiceRun } from '../domain/types';
 import type { RepairPhotoAccess } from './repair-photos';
 
 export function createAccountService(rpc: RpcClient, session: SessionService, id: () => string, photos: RepairPhotoAccess) {
@@ -35,6 +35,8 @@ export function createAccountService(rpc: RpcClient, session: SessionService, id
     return { coupons: read('coupons'), assignments: read('assignments'), couponUsage: read('couponUsage'), events: read('events'), entries: read('entries') };
   }
   return { load, updateProfile, sendInquiry, promotions,
+    vehicles: () => rpc.call<MemberVehicle[]>('pm_member_vehicles'),
+    addVehicle: (car: string, model: string) => rpc.call<MemberVehicle>('pm_member_vehicle_add', {p_car: car, p_model: model}),
     assetUrl: async (key: string) => { await photos.authorize(key); return rpc.privateAssetUrl(key); },
     legacyAsset: async (key: string) => {
       await photos.authorize(key); const value = await rpc.call<unknown>('pm_asset_get', { p_key: key }, { authenticated: true });

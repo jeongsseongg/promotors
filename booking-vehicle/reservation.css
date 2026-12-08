@@ -206,13 +206,45 @@
 #modal-card:has(.pm-booking-screen) .cal-grid { gap: clamp(3px, .65vw, 6px); }
 #modal-card:has(.pm-booking-screen) .cal-day { min-width: 0; min-height: 44px; }
 
-#modal-card:has(.pm-booking-screen) .svc-list { gap: 8px; }
+#modal-card:has(.pm-booking-screen) .svc-list { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.pm-booking-appointment { margin: 0 0 12px; color: var(--booking-muted); font-size: .9375rem; }
+.pm-booking-vehicle-card {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: 14px;
+  color: var(--booking-ink);
+  background: var(--booking-panel);
+}
+.pm-booking-vehicle-card > :is(small, span) { color: var(--booking-muted); }
+.pm-booking-vehicle-card > strong { font-size: 1.2rem; overflow-wrap: anywhere; }
+.pm-booking-vehicle-card > span:empty { display: none; }
+.pm-booking-vehicle-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.pm-vehicle-options { display: grid; gap: 8px; margin-bottom: 12px; }
+#modal-card :is(.pm-booking-vehicle-actions, .pm-vehicle-options) button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--booking-line);
+  border-radius: 10px;
+  color: var(--booking-ink);
+  background: var(--booking-field, white);
+  font: inherit;
+  cursor: pointer;
+}
+#modal-card .pm-vehicle-options button { display: grid; gap: 2px; text-align: left; }
+#modal-card .pm-vehicle-options button[aria-pressed="true"] { border-color: var(--booking-accent); background: var(--booking-soft); }
+.pm-vehicle-options span { color: var(--booking-muted); }
+.pm-booking-coupon { margin-block: 8px; }
 #modal-card:has(.pm-booking-screen) .svc-item {
   min-height: 48px;
   border-color: var(--booking-line);
-  border-radius: 10px;
+  border-radius: 12px;
   color: var(--booking-ink);
+  font-weight: 600;
+  cursor: pointer;
 }
+#modal-card:has(.pm-booking-screen) .svc-item:focus-within { outline: 2px solid var(--booking-accent); outline-offset: 2px; }
 #modal-card:has(.pm-booking-screen) .svc-item:has(:checked) {
   border-color: var(--navy);
   background: var(--booking-soft);
@@ -315,6 +347,14 @@
 }
 :is(.pm-booking-services, .pm-booking-review) .pm-intake-error { margin: 0 0 8px; }
 #modal-card .pm-review-actions { margin-top: 12px; }
+#modal-card .pm-booking-services .pm-review-actions {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  padding-block: 8px;
+  background: var(--booking-field, white);
+}
+
 
 @media (max-width: 900px) {
   #modal #modal-card:has(.pm-booking-screen),

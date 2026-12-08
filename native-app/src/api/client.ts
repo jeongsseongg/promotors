@@ -7,6 +7,7 @@ export const NATIVE_SYNC_RPC = 'pm_native_sync_read';
 export type RpcName = 'pm_login' | 'pm_admin_login' | 'pm_register' | 'pm_logout' | 'pm_sync_read'
   | 'pm_native_sync_read' | 'pm_is_developer' | 'pm_customer_activity'
   | 'pm_sync_write' | 'pm_sync_merge_by_id' | 'pm_member_booking_create' | 'pm_booking_availability'
+  | 'pm_member_vehicles' | 'pm_member_vehicle_add'
   | 'pm_branch_hours_read' | 'pm_admin_booking_actions' | 'pm_notifications' | 'pm_native_push_subscribe'
   | 'pm_account_deletion' | 'pm_deletion_receipt' | 'pm_asset_get' | 'pm_change_password'
   | 'pm_guest_booking_create_v2' | 'pm_guest_booking_lookup' | 'pm_guest_booking_cancel'
@@ -28,11 +29,11 @@ export type FetchLike = (url: string, init: {
 }) => Promise<FetchResponse>;
 export interface ApiClientOptions { supabaseUrl: string; publicAnonKey: string; fetch?: FetchLike; timeoutMs?: number }
 
-const signedIn = new Set<RpcName>(['pm_sync_write', 'pm_sync_merge_by_id', 'pm_member_booking_create',
+const signedIn = new Set<RpcName>(['pm_sync_write', 'pm_sync_merge_by_id', 'pm_member_booking_create', 'pm_member_vehicles', 'pm_member_vehicle_add',
   'pm_admin_booking_actions', 'pm_notifications', 'pm_native_push_subscribe', 'pm_customer_activity', 'pm_account_deletion',
   'pm_change_password', 'pm_messages_read', 'pm_promo_read', 'pm_coupon_use', 'pm_event_enter',
   'pm_promo_write', 'pm_branch_hours_write', 'pm_customer_accounts', 'pm_admin_accounts', 'pm_branch_admin_manage']);
-const epochRequired = new Set<RpcName>(['pm_sync_write', 'pm_sync_merge_by_id', 'pm_member_booking_create',
+const epochRequired = new Set<RpcName>(['pm_sync_write', 'pm_sync_merge_by_id', 'pm_member_booking_create', 'pm_member_vehicle_add',
   'pm_register', 'pm_guest_booking_create_v2', 'pm_guest_booking_cancel', 'pm_change_password',
   'pm_admin_booking_actions', 'pm_native_push_subscribe', 'pm_customer_activity', 'pm_coupon_use', 'pm_event_enter', 'pm_promo_write', 'pm_branch_hours_write', 'pm_branch_admin_manage']);
 function validateConfig(options: ApiClientOptions) {

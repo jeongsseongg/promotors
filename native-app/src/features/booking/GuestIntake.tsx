@@ -18,11 +18,13 @@ export const vehicleModelName = ({brand, model, year}: VehicleDraft) => {
   return year ? name + ' · ' + year + '년식' : name;
 };
 
-type Props = {initial: VehicleDraft; purpose: 'booking' | 'signup' | 'profile'; onClose(): void; onBack?: () => void; onComplete(draft: VehicleDraft): void};
+type Props = {initial: VehicleDraft; purpose: 'booking' | 'signup' | 'profile' | 'garage'; onClose(): void; onBack?: () => void; onComplete(draft: VehicleDraft): void | Promise<void>};
 export function VehicleIntake({initial, purpose, onClose, onBack, onComplete}: Props) {
   const [draft, setDraft] = useState(initial);
   const [step, setStep] = useState<keyof typeof headings>('brand');
   const [error, setError] = useState('');
+  const saving = React.useRef(false);
+  const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(initial.phone ? 2 : 0);
   const guest = purpose === 'booking';
   const move = (next: keyof typeof headings) => {setError(''); setStep(next);};
@@ -32,10 +34,18 @@ export function VehicleIntake({initial, purpose, onClose, onBack, onComplete}: P
     if (guest && key === 'car' && /\d{4}$/.test(cleanPlate(value)) && validPlate(cleanPlate(value))) setVisible(current => Math.max(current, 1));
     if (guest && key === 'name' && value.trim().length >= 2) setVisible(2);
   };
-  function nextContact() {
+  async function nextContact() {
+    if (saving.current) return;
     const car = cleanPlate(draft.car), name = draft.name.trim(), phone = phoneDigits(draft.phone);
     if (!validPlate(car)) {setError('차량번호를 확인해 주세요.'); return;}
-    if (!guest) {onComplete({...draft, car}); return;}
+    if (!guest) {
+      saving.current = true;
+      setBusy(true);
+      try {await onComplete({...draft, car});}
+      catch (e) {setError(e instanceof Error ? e.message : '차량을 등록하지 못했습니다.');}
+      finally {saving.current = false; setBusy(false);}
+      return;
+    }
     if (!visible) {setVisible(1); return;}
     if (!name) {setError('성함을 입력해 주세요.'); return;}
     if (visible === 1) {setVisible(2); return;}
@@ -53,14 +63,14 @@ export function VehicleIntake({initial, purpose, onClose, onBack, onComplete}: P
     move('contact');
   }
   const previous = step === 'contact' ? 'year' : step === 'year' ? 'model' : 'brand';
-  const goBack = () => step === 'brand' ? (onBack || onClose)() : move(previous);
+  const goBack = () => !saving.current && (step === 'brand' ? (onBack || onClose)() : move(previous));
   const title = step === 'contact' && visible > 0 ? '연락처를 입력하세요' : headings[step];
   if (step === 'brand' || step === 'model') return <VehiclePicker key={step} title={title} brand={step === 'model' ? draft.brand : null}
     onClose={onClose} onBack={goBack}
     onBrand={brand => {setDraft(current => current.brand?.name === brand.name ? current : {...current, brand, model: '', year: ''}); move('model');}}
     onModel={model => {setDraft(current => current.model === model ? current : {...current, model, year: ''}); move('year');}}/>;
   return <Screen key={step} title={title} plain hideHeader onBack={goBack} testID="guest-intake" contentStyle={styles.content}>
-    <BookingHeader title={title} onClose={onClose} onBack={goBack}/>
+    <BookingHeader title={title} onClose={() => {if (!saving.current) onClose();}} onBack={goBack}/>
     {step === 'year' ? <View style={ui.stack}>
       <Text style={ui.label}>{vehicleModelName({...draft, year: ''})}</Text>
       <Field label="연식 · 선택" value={draft.year} onChangeText={value => set('year', value)} keyboardType="number-pad" maxLength={4} placeholder="예: 2022"/>
@@ -73,7 +83,7 @@ export function VehicleIntake({initial, purpose, onClose, onBack, onComplete}: P
       {visible >= 1 ? <Field label="성함" value={draft.name} onChangeText={value => set('name', value)} onSubmitEditing={nextContact} maxLength={60} placeholder="성함을 입력해 주세요"/> : null}
       {visible >= 2 ? <Field label="전화번호" value={draft.phone} onChangeText={value => set('phone', value)} onSubmitEditing={nextContact} keyboardType="phone-pad" maxLength={18} placeholder="휴대전화 번호를 입력해 주세요"/> : null}
       {error ? <Text accessibilityRole="alert" style={ui.error}>{error}</Text> : null}
-      <Button brand appearance="modal" label={guest ? visible === 2 ? '정비 항목 선택' : '다음' : '차량 등록'} onPress={nextContact}/>
+      <Button brand appearance="modal" label={guest ? visible === 2 ? '정비 항목 선택' : '다음' : '차량 등록'} busy={busy} onPress={() => void nextContact()}/>
     </View> : null}
   </Screen>;
 }
