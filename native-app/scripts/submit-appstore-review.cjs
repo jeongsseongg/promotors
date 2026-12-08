@@ -146,8 +146,14 @@ async function submit(ctx) {
   check(['WAITING_FOR_REVIEW', 'IN_REVIEW', 'COMPLETE'].includes(verified.attributes.state), 'SUBMISSION_NOT_ACCEPTED');
 }
 async function cancelReview(ctx) {
-  const target = ctx.target;
-  const pending = new Set(['WAITING_FOR_REVIEW', 'IN_REVIEW']);
+  const replacingPrior = process.env.PM_REPLACING_VERSION === '1.1.7';
+  const target = replacingPrior ? ctx.versions.find(v => v.attributes.versionString === '1.1.7') : ctx.target;
+  const pending = new Set(replacingPrior ? ['WAITING_FOR_REVIEW'] : ['WAITING_FOR_REVIEW', 'IN_REVIEW']);
+  if (replacingPrior) {
+    check(TARGET.version === '1.1.8' && TARGET.build === '49' && ctx.build.id === '3f818ab6-f6a9-4eba-a649-10e7e77cde7e' &&
+      !ctx.target && target?.id === 'acb6196b-0c41-4278-8655-fc72fe2681db' && process.env.PM_CONFIRM_REPLACED_BUILD === '48',
+      'EXACT_PRIOR_RELEASE_REQUIRED');
+  }
   check(target && pending.has(target.attributes.appStoreState), 'PENDING_REVIEW_REQUIRED');
   const previousBuild = process.env.PM_CONFIRM_REPLACED_BUILD;
   check(/^[0-9]+$/.test(previousBuild || '') && Number.isSafeInteger(Number(previousBuild)) &&
@@ -159,13 +165,15 @@ async function cancelReview(ctx) {
   const oldApp = (await request(`/v1/builds/${old.id}/app`)).data;
   check(oldApp?.id === APP && oldApp.attributes.bundleId === BUNDLE, 'PREVIOUS_APP_MISMATCH');
   const oldVersion = (await request(`/v1/builds/${old.id}/preReleaseVersion`)).data;
-  check(oldVersion?.attributes.version === TARGET.version, 'PREVIOUS_VERSION_MISMATCH');
+  check(oldVersion?.attributes.version === (replacingPrior ? '1.1.7' : TARGET.version), 'PREVIOUS_VERSION_MISMATCH');
+  if (replacingPrior) check(old.id === 'd49d79e6-eafc-4df7-9b85-bf728dacd147', 'PREVIOUS_ATTACHMENT_CHANGED');
   const items = ctx.submissions.included?.filter(i => i.type === 'reviewSubmissionItems' &&
     i.relationships?.appStoreVersion?.data?.id === target.id) || [];
   const candidates = ctx.submissions.data.filter(s => pending.has(s.attributes.state) &&
     s.relationships?.items?.data?.some(i => items.some(j => j.id === i.id)));
   check(candidates.length === 1, 'EXACT_PENDING_SUBMISSION_REQUIRED');
   const submission = candidates[0];
+  if (replacingPrior) check(submission.id === '9642f17b-bf48-4c5f-937c-82bfd42d3c30', 'PRIOR_SUBMISSION_ID_CHANGED');
   const scope = (await request(`/v1/reviewSubmissions/${submission.id}/items?include=appStoreVersion&limit=50`)).data;
   check(scope.length === 1 && scope[0].relationships?.appStoreVersion?.data?.id === target.id,
     'SUBMISSION_SCOPE_MISMATCH');

@@ -351,6 +351,7 @@ jobs:
           PM_REVIEW_MODE: ${{ inputs.review_mode }}
           PM_CONFIRM_REVIEW_VERSION: ${{ inputs.confirm_review_version }}
           PM_CONFIRM_REPLACED_BUILD: ${{ inputs.confirm_replaced_build }}
+          PM_REPLACING_VERSION: ${{ inputs.confirm_replaced_build == '48' && '1.1.7' || '' }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
