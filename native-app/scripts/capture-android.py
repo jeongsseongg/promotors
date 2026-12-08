@@ -200,14 +200,39 @@ def choose_booking_time(source, action):
     assert selected, 'No future reservation date was available in QA'
     tap(selected, source)
     source = wait_for(selected + ' 예약 시간 선택')
-    tap('10:00', source)
-    source = hierarchy()
-    if action not in source:
-        window = next(ET.fromstring(source).iter('node'))
-        x1, y1, x2, y2 = map(int, re.findall(r'\d+', window.get('bounds')))
+    def visible_button(xml, predicate):
+        for node in ET.fromstring(xml).iter('node'):
+            if node.get('class') != 'android.widget.Button' or node.get('enabled') != 'true':
+                continue
+            x1, y1, x2, y2 = map(int, re.findall(r'\d+', node.get('bounds')))
+            if x2 > x1 and y2 > y1 and predicate(node):
+                return node
+        return None
+
+    def scroll_booking(xml):
+        scroll = next(node for node in ET.fromstring(xml).iter('node') if node.get('scrollable') == 'true')
+        x1, y1, x2, y2 = map(int, re.findall(r'\d+', scroll.get('bounds')))
         x = str((x1 + x2) // 2)
         adb('shell', 'input', 'swipe', x, str((y1 + 4 * y2) // 5), x, str((4 * y1 + y2) // 5), '360')
-    tap(action, wait_for(action))
+
+    def first_time(node):
+        return any(re.fullmatch(r'\d{2}:\d{2}', child.get('text', '')) for child in node.iter('node'))
+
+    slot = visible_button(source, first_time)
+    if slot is None:
+        scroll_booking(source)
+        source = wait_for(selected + ' 예약 시간 선택')
+        slot = visible_button(source, first_time)
+    assert slot is not None, 'No visible available time in the selected day'
+    tap(next(child.get('text') for child in slot.iter('node') if re.fullmatch(r'\d{2}:\d{2}', child.get('text', ''))), source)
+
+    screen = wait_for(action)
+    button_matches = lambda node: node.get('content-desc') == action
+    if visible_button(screen, button_matches) is None:
+        scroll_booking(screen)
+        screen = wait_for(action)
+    assert visible_button(screen, button_matches) is not None, 'Next booking action is not visible and enabled'
+    tap(action, screen)
 
 
 set_appearance('no')
