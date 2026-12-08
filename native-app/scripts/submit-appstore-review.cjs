@@ -100,6 +100,26 @@ async function prepareReviewDetail(target, previous) {
   const attributes = pick(source.attributes, ['contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail', 'demoAccountName', 'demoAccountPassword', 'demoAccountRequired', 'notes']);
   await request('/v1/appStoreReviewDetails', 'POST', data('appStoreReviewDetails', null, attributes, {appStoreVersion: link('appStoreVersions', target.id)}));
 }
+async function renameCanceledPriorVersion(ctx) {
+  const priorId = 'acb6196b-0c41-4278-8655-fc72fe2681db';
+  const oldBuildId = 'd49d79e6-eafc-4df7-9b85-bf728dacd147';
+  const prior = ctx.versions.find(v => v.id === priorId);
+  const submission = (await request('/v1/reviewSubmissions/9642f17b-bf48-4c5f-937c-82bfd42d3c30')).data;
+  check(!ctx.target && TARGET.version === '1.1.8' && TARGET.build === '49' &&
+    ctx.build.id === '3f818ab6-f6a9-4eba-a649-10e7e77cde7e' &&
+    process.env.PM_CONFIRM_REPLACED_BUILD === '48', 'EXACT_RENAME_TARGET_REQUIRED');
+  check(prior?.attributes.versionString === '1.1.7' && prior.attributes.appStoreState === 'DEVELOPER_REJECTED',
+    'PRIOR_VERSION_NOT_WITHDRAWN:' + prior?.attributes.appStoreState);
+  check(submission.attributes.state === 'CANCELED', 'CANCELLATION_NOT_COMPLETE:' + submission.attributes.state);
+  const url = '/v1/appStoreVersions/' + priorId;
+  const attached = (await request(url + '/relationships/build')).data;
+  check(!attached || attached.id === oldBuildId, 'PRIOR_BUILD_CHANGED');
+  if (attached) await request(url + '/relationships/build', 'PATCH', {data: null});
+  const updated = (await request(url, 'PATCH',
+    data('appStoreVersions', priorId, {versionString: TARGET.version, releaseType: 'AFTER_APPROVAL'}))).data;
+  check(updated.id === priorId && updated.attributes.versionString === TARGET.version, 'VERSION_RENAME_UNCONFIRMED');
+  return updated;
+}
 async function prepare(ctx) {
   if (ctx.target && accepted.has(ctx.target.attributes.appStoreState)) {
     const attached = (await request(`/v1/appStoreVersions/${ctx.target.id}/relationships/build`)).data;
@@ -112,6 +132,7 @@ async function prepare(ctx) {
   check(previous, 'PREVIOUS_RELEASE_REQUIRED');
   check(!ctx.versions.some(v => v.attributes.versionString !== TARGET.version && ['WAITING_FOR_REVIEW', 'IN_REVIEW'].includes(v.attributes.appStoreState)), 'OTHER_VERSION_IN_REVIEW');
   let target = ctx.target;
+  if (!target && process.env.PM_REPLACING_VERSION === '1.1.7') target = await renameCanceledPriorVersion(ctx);
   if (!target) target = (await request('/v1/appStoreVersions', 'POST', data('appStoreVersions', null,
     {platform: 'IOS', versionString: TARGET.version, copyright: previous.attributes.copyright, releaseType: 'AFTER_APPROVAL'}, {app: link('apps', APP)}))).data;
   check(['PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED'].includes(target.attributes.appStoreState), 'VERSION_NOT_EDITABLE');
