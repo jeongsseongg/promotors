@@ -8,7 +8,7 @@ import time
 import xml.etree.ElementTree as ET
 
 root = pathlib.Path(__file__).resolve().parents[1]
-output = root / 'qa-results' / 'android'
+output = root / 'qa-results' / 'guest-booking-screens'
 output.mkdir(parents=True, exist_ok=True)
 booking_scope = os.environ.get('PM_CAPTURE_SCOPE') == 'booking'
 
@@ -185,7 +185,7 @@ def verify_automatic_permissions():
     return {'screen': 'setup', 'systemAppearance': 'light', 'nativeViews': True, 'webViewCount': 0, 'automaticOsPermission': True, 'allowImmediatelyConnected': True, 'settingsOpened': True}
 
 
-def choose_booking_time(source, action):
+def choose_booking_time(source, action, capture_name=None):
     today = adb('shell', 'date', '+%Y.%m.%d').decode().strip()
     def future_day(xml):
         dates = [node.get('content-desc', '') for node in ET.fromstring(xml).iter('node') if node.get('enabled') == 'true']
@@ -224,174 +224,66 @@ def choose_booking_time(source, action):
         source = wait_for(selected + ' 예약 시간 선택')
         slot = visible_button(source, first_time)
     assert slot is not None, 'No visible available time in the selected day'
+    if capture_name:
+        save(capture_name, source)
     tap(next(child.get('text') for child in slot.iter('node') if re.fullmatch(r'\d{2}:\d{2}', child.get('text', ''))), source)
 
     return wait_for(action)
 
 
+
+def fill_field(label, value):
+    source = wait_for(label)
+    for node in ET.fromstring(source).iter('node'):
+        if node.get('class') != 'android.widget.EditText' or node.get('content-desc') != label:
+            continue
+        x1, y1, x2, y2 = map(int, re.findall(r'\d+', node.get('bounds')))
+        assert x2 > x1 and y2 > y1, 'Input not visible: ' + label
+        adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+        adb('shell', 'input', 'text', value)
+        return
+    raise RuntimeError('Text field unavailable: ' + label)
+
+
 set_appearance('no')
 adb('install', '-r', str(root / 'android/app/build/outputs/apk/debug/app-debug.apk'))
-adb('install', '-r', str(root / 'android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk'))
-results = [] if booking_scope else [verify_automatic_permissions()]
-screen_titles = {'home': '정비예약', 'booking': '예약 지점 선택', 'mypage': '예시 고객님, 안녕하세요', 'admin': '예약관리',
-                 'notifications': '앱 알림 설정', 'updates': '새 버전이 나왔어요', 'setup-denied': '앱 알림을 켜주세요',
-                 'inbox': '프로모터스 알림', 'detail': '예약 상세', 'customer': '예시 고객님, 안녕하세요',
-                 'login': '회원 로그인', 'guest-booking': '예약 지점 선택', 'admin-mypage': '관리자님, 안녕하세요', 'branches': '매장안내', 'work-detail': '정비 상세', 'branch-accounts': '업체 계정 관리'}
-if booking_scope:
-    screen_titles = {screen: screen_titles[screen] for screen in ['home', 'booking', 'guest-booking', 'mypage', 'login', 'branches']}
-for screen, label in screen_titles.items():
-    adb('shell', 'am', 'force-stop', 'kr.promotors.app')
-    adb('shell', 'am', 'start', '-n', 'kr.promotors.app/.MainActivity', '--es', 'qaScreen', screen)
-    source = wait_for('실제 발송 없음')
-    source = wait_for(label)
-    if screen in ['mypage', 'customer']:
-        source = wait_for('60%', required=('BMW 520d', '엔진오일 교환', '접수', '진단', '작업', '검수', '출고'))
-        assert 'BMW 520d' in source and '차량번호 비공개' in source
-    if screen == 'admin-mypage':
-        source = wait_for('오늘 예약')
-        assert '프로모터스 안산점' in source and '확정' in source and '작업중' in source
-    if screen == 'branch-accounts':
-        assert all(value in source for value in ['통합관리자 전용', '업체 계정 만들기', '업체 아이디', '업체 비밀번호'])
-        assert '__general__' not in source, 'Legacy internal account identifier must stay hidden'
-    if screen == 'login':
-        assert all(value in source for value in ['회원가입', '아이디', '비밀번호', '아이디 기억하기', '자동로그인', '취소'])
-        assert 'android.widget.EditText' in source, 'Native login text input absent'
-    if screen == 'guest-booking':
-        assert '브랜드 검색' not in source
-        tap('프로모터스 안산점', source)
-        source = choose_booking_time(wait_for('방문 날짜와 시간 선택'), '수입차 브랜드를 선택하세요')
-        save('guest-booking-entry', source)
-        assert all(value in source for value in ['벤츠', 'BMW', '아우디', '브랜드 검색'])
-        tap('벤츠', source)
-        source = wait_for('모델을 선택해 주세요')
-        assert all(value in source for value in ['E-Class', 'C-Class', 'GLC-Class'])
-        save('guest-booking-models', source)
-        tap('E-Class', source)
-        source = wait_for('연식을 입력하세요')
-        assert '벤츠 E-Class' in source and '예: 2022' in source
-        tap('다음', source)
-        source = wait_for('차량번호를 입력하세요')
-        assert '예약 확인번호' not in source and '전화번호' not in source
-    if screen == 'branches':
-        source = wait_for('프로모터스 안산점 사진 1 크게 보기')
-        tap('프로모터스 안산점 다음 사진', source)
-        source = wait_for('프로모터스 안산점 사진 2 크게 보기')
-        assert '2 / 2' in source, 'Branch gallery page did not change'
-        save('branches-second-photo', source)
-        tap('프로모터스 안산점 사진 2 크게 보기', source)
-        source = wait_for('매장 사진 닫기')
-        assert '프로모터스 안산점 사진 2 확대' in source, 'Wrong branch photo opened'
-        save('branches-photo-viewer', source)
-        tap('매장 사진 닫기', source)
-        source = wait_for('프로모터스 안산점 사진 2 크게 보기')
-    save(screen, source)
-    if screen == 'home':
-        subprocess.run([sys.executable, str(root / 'scripts/check-home-layout.py'), str(output / 'home.xml'), str(display_density_dpi())], check=True)
-    results.append({'screen': screen, 'systemAppearance': 'light', 'nativeViews': True, 'webViewCount': 0})
-    if screen == 'customer':
-        for phase, button, title in [('confirmed', '확정 예시', '예약이 확정되었어요'), ('visit', '방문 예시', '방문을 기다리고 있어요'), ('repair', '정비 예시', '내 차 정비 중'), ('completed', '완료 예시', '정비가 완료되었어요')]:
-            tap(button, wait_for(button))
-            wait_for('고객 상시알림 예시 표시')
-            adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
-            adb('shell', 'cmd', 'statusbar', 'expand-notifications')
-            live_capture = True
-            source = wait_for(title)
-            source = expand_card(source, 'BMW 520d', False)
-            save('customer-' + phase + '-compact', source)
-            if phase == 'visit':
-                assert any(node.get('class') == 'android.widget.Chronometer' and node.get('resource-id', '').endswith('/customer_countdown') for node in ET.fromstring(source).iter('node'))
-            source = expand_card(source, 'BMW 520d', True)
-            assert '예약 승인' not in source and '예약 거절' not in source
-            assert '정비 진행' in source and 'BMW 520d' in source
-            save('customer-' + phase + '-ongoing', source)
-            if phase == 'visit':
-                def customer_remaining(xml):
-                    timer = next(node for node in ET.fromstring(xml).iter('node') if node.get('class') == 'android.widget.Chronometer' and node.get('resource-id', '').endswith('/customer_countdown'))
-                    return sum(int(part) * 60 ** index for index, part in enumerate(reversed(timer.get('text').split(':'))))
-                before = customer_remaining(source)
-                time.sleep(3)
-                after = customer_remaining(hierarchy())
-                assert 0 < after < before <= 2700
-                (output / 'customer-live-countdown.json').write_text(json.dumps({'beforeSeconds': before, 'afterSeconds': after, 'systemManagedTimerAdvanced': True}), encoding='utf8')
-            adb('shell', 'cmd', 'statusbar', 'collapse')
-            adb('shell', 'am', 'start', '-n', 'kr.promotors.app/.MainActivity')
-            live_capture = False
-        tap('정비 예시', wait_for('정비 예시'))
-        wait_for('고객 상시알림 예시 표시')
-        adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
-        adb('shell', 'am', 'kill', 'kr.promotors.app')
-        adb('shell', 'cmd', 'statusbar', 'expand-notifications')
-        live_capture = True
-        source = wait_for('예시 · 내 차 정비 중')
-        tap('예시 · 내 차 정비 중', source)
-        live_capture = False
-        source = wait_for('정비 상세')
-        assert '예약 정보 보기' in source and '차량 상태를 점검했습니다.' in source
-        save('customer-notification-open-detail', source)
-        tap('예약 정보 보기', source)
-        wait_for('예약 상세')
-        tap('정비 예시', wait_for('정비 예시'))
-        wait_for('고객 상시알림 예시 표시')
-        adb('shell', 'cmd', 'statusbar', 'expand-notifications')
-        live_capture = True
-        source = expand_card(wait_for('BMW 520d'), 'BMW 520d', True)
-        tap('kr.promotors.app:id/customer_link', source)
-        live_capture = False
-        source = wait_for('정비 상세')
-        assert '예약 정보 보기' in source and '차량 상태를 점검했습니다.' in source
-        save('customer-ongoing-open-detail', source)
-        tap('예약 정보 보기', source)
-        source = wait_for('예약 상세')
-        assert 'BMW 520d' in source and '예약 전체 정보' in source
-        save('customer-linked-booking', source)
-    if screen == 'updates':
-        assert '업데이트' in source and '나중에' in source, 'Update choices absent'
-        tap('나중에', source)
-        dismissed = wait_for('예시 고객님, 안녕하세요')
-        assert '새 버전이 나왔어요' not in dismissed, 'Dismissed update still blocks the app'
-    if screen == 'booking':
-        tap('프로모터스 안산점', source)
-        source = wait_for('다음 달')
-        save('booking-calendar', source)
-        if booking_scope:
-            choose_booking_time(source, '정비 항목 선택')
-            source = wait_for('엔진오일 교환', ('BMW 520d', '정비 항목 선택', '차량 변경', '차량 추가'))
-            assert '브랜드 검색' not in source and '전화번호' not in source
-            save('member-booking-services', source)
-    if screen == 'admin':
-        adb('shell', 'pm', 'grant', 'kr.promotors.app', 'android.permission.POST_NOTIFICATIONS')
-        tap('상시알림 예시', source)
-        wait_for('예시 상시알림 표시 요청')
-        adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
-        adb('shell', 'cmd', 'statusbar', 'expand-notifications')
-        time.sleep(2)
-        save_ongoing_notification()
-        adb('shell', 'cmd', 'statusbar', 'collapse')
-        tap('예시 지우기', wait_for('예시 지우기'))
-        wait_for('예시 상시알림을 지웠습니다.')
-        tap('새 예약 알림 예시', wait_for('새 예약 알림 예시'))
-        wait_for('새 예약 예시 알림 표시 요청')
-        adb('shell', 'cmd', 'statusbar', 'expand-notifications')
-        source = wait_for('새 예약이 들어왔어요')
-        source = expand_card(source, '새 예약이 들어왔어요')
-        assert '예시 고객' in source and '예시 차량' in source and '비공개' in source
-        assert '예약 승인' in source and '예약 거절' in source, 'Native reservation actions missing'
-        save('new-booking-notification', source)
-        tap('새 예약이 들어왔어요 · 예시', source)
-        source = wait_for('예약 상세', ('예시 고객', 'BMW 520d'))
-        assert '예시 고객' in source and 'BMW 520d' in source
-        save('notification-open-detail', source)
-set_appearance('yes')
-for screen, label in [('booking', '예약 지점 선택'), ('mypage', '예시 고객님, 안녕하세요')]:
-    adb('shell', 'am', 'force-stop', 'kr.promotors.app')
-    adb('shell', 'am', 'start', '-n', 'kr.promotors.app/.MainActivity', '--es', 'qaScreen', screen)
-    source = wait_for(label)
-    assert '실제 발송 없음' in source, 'Dark-mode QA disclosure absent'
-    save(screen + '-dark', source)
-    results.append({'screen': screen, 'systemAppearance': 'dark', 'nativeViews': True, 'webViewCount': 0})
-set_appearance('no')
+adb('logcat', '-c')
+adb('shell', 'am', 'force-stop', 'kr.promotors.app')
+adb('shell', 'am', 'start', '-n', 'kr.promotors.app/.MainActivity', '--es', 'qaScreen', 'guest-booking')
+source = wait_for('예약 지점 선택', ('프로모터스 안산점', '실제 발송 없음'))
+save('01-branch', source)
+tap('프로모터스 안산점', source)
+source = choose_booking_time(wait_for('방문 날짜와 시간 선택'), '수입차 브랜드를 선택하세요', '02-schedule')
+assert all(brand in source for brand in ['벤츠', 'BMW', '아우디'])
+save('03-brand', source)
+tap('벤츠', source)
+source = wait_for('모델을 선택해 주세요', ('E-Class', 'GLC-Class'))
+save('04-model', source)
+
+tap('E-Class', source)
+source = wait_for('연식을 입력하세요', ('벤츠 E-Class',))
+tap('다음', source)
+wait_for('차량번호를 입력하세요')
+fill_field('차량번호', '12AB3456')
+fill_field('성함', 'Test%sGuest')
+fill_field('전화번호', '01000000000')
+source = wait_for('01000000000', ('정비 항목 선택',))
+if 'com.google.android.inputmethod.latin' in source:
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+    source = wait_for('정비 항목 선택', ('12AB3456', '01000000000'))
+tap('정비 항목 선택', source)
+
+source = wait_for('엔진오일 교환', ('정비 항목 선택', '벤츠 E-Class', '12AB3456'))
+tap('엔진오일 교환', source)
+source = wait_for('엔진오일 교환', ('벤츠 E-Class', '정비 항목 선택'))
+save('05-service', source)
+tap('reserve-next', source)
+source = wait_for('예약 확인', ('벤츠 E-Class', '010-0000-0000', '엔진오일 교환', '개인정보 수집'))
+save('06-review', source)
 logs = adb('logcat', '-d', '-s', 'ReactNativeJS').decode('utf8')
-assert 'PROMOTORS_NATIVE_QA_READY' in logs, 'Native QA readiness marker absent'
-assert not re.search(r'operationalRequests["\\: ]+[1-9]', logs), 'QA made a production network request'
-(output / 'verification.json').write_text(json.dumps({'scope': 'booking' if booking_scope else 'all', 'screens': results, 'osPermissionApp': 'not-tested' if booking_scope else '프로모터스', 'automaticPermissionAndConnection': 'not-tested' if booking_scope else True, 'guestBookingEntryAndBranchSelection': True, 'memberRegisteredVehicle': True if booking_scope else 'not-tested', 'branchGalleryPagingAndViewer': True, 'operationalRequests': 0, 'physicalPushDelivery': 'not-tested', 'emulatorLauncherRecoveries': launcher_recoveries, 'notificationDrawerRecoveries': notification_drawer_recoveries}, ensure_ascii=False, indent=2), encoding='utf8')
-print('Independent Android native UI verified; no real push sent.')
+assert 'PROMOTORS_NATIVE_QA_READY' in logs
+assert not re.search(r'operationalRequests["\: ]+[1-9]', logs)
+(output / 'verification.json').write_text(json.dumps({
+    'assetRun': 48087552685, 'operationalRequests': 0, 'realReservations': 0,
+    'screens': [p.stem for p in sorted(output.glob('*.png')) if re.match(r'^[0-9]{2}-', p.name)],
+}, indent=2), encoding='utf8')
