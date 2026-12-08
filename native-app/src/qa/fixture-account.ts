@@ -1,4 +1,4 @@
-import {DeletionState, Inquiry, JsonRecord, Promotions} from '../domain/types';
+import {DeletionState, Inquiry, JsonRecord, MemberVehicle, Promotions} from '../domain/types';
 import {createQaData, qaProfile} from './fixture-data';
 import {createQaSession} from './fixture-session';
 
@@ -10,7 +10,16 @@ export function createQaAccount(data: ReturnType<typeof createQaData>, auth: Ret
     events: [{id: 'qa-event', title: '프로모터스 회원 이벤트 (예시)', status: 'published', prize: '정비 혜택', startDate: '2026-01-01', endDate: '2027-12-31'}], entries: [],
   };
   const messages: Inquiry[] = [{id: 'qa-message', from: 'admin', message: '차량 점검 후 작업사진을 전달드리겠습니다. 예시 메시지입니다.', createdAt: new Date().toISOString(), memberId: qaProfile.id}];
+  const vehicles: MemberVehicle[] = [];
   return {
+    vehicles: async () => clone(vehicles),
+    addVehicle: async (car: string, model: string) => {
+      const existing = vehicles.find(vehicle => vehicle.car === car);
+      if (existing) return clone(existing);
+      const vehicle = {id: 'qa-vehicle-' + (vehicles.length + 1), car, model};
+      vehicles.push(vehicle);
+      return clone(vehicle);
+    },
     load: async () => ({profile: auth.session.snapshot().profile, bookings: clone(scoped()), runs: clone(data.runs), messages: clone(messages)}),
     assetUrl: async (_key: string) => imageUri,
     legacyAsset: async (_key: string) => null,

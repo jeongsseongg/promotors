@@ -53,7 +53,6 @@ it('09시는 영업시간 외로 막고 서버 접수 실패를 완료로 표시
   expect(nine?.props.disabled).toBe(true);
   expect(nine?.props.label).toContain('영업시간 외');
   await choose(tree, '10:00');
-  await press(tree, '정비 항목 선택');
   await choose(tree, '엔진오일 교환');
   const create = jest.spyOn(environment.services.bookings, 'create').mockRejectedValueOnce(new Error('예약 접수 실패 (검증용)'));
   await press(tree, '예약 신청하기');

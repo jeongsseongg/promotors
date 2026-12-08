@@ -226,13 +226,7 @@ def choose_booking_time(source, action):
     assert slot is not None, 'No visible available time in the selected day'
     tap(next(child.get('text') for child in slot.iter('node') if re.fullmatch(r'\d{2}:\d{2}', child.get('text', ''))), source)
 
-    screen = wait_for(action)
-    button_matches = lambda node: node.get('content-desc') == action
-    if visible_button(screen, button_matches) is None:
-        scroll_booking(screen)
-        screen = wait_for(action)
-    assert visible_button(screen, button_matches) is not None, 'Next booking action is not visible and enabled'
-    tap(action, screen)
+    return wait_for(action)
 
 
 set_appearance('no')
@@ -265,8 +259,7 @@ for screen, label in screen_titles.items():
     if screen == 'guest-booking':
         assert '브랜드 검색' not in source
         tap('프로모터스 안산점', source)
-        choose_booking_time(wait_for('방문 날짜와 시간 선택'), '차량 선택')
-        source = wait_for('수입차 브랜드를 선택하세요')
+        source = choose_booking_time(wait_for('방문 날짜와 시간 선택'), '수입차 브랜드를 선택하세요')
         save('guest-booking-entry', source)
         assert all(value in source for value in ['벤츠', 'BMW', '아우디', '브랜드 검색'])
         tap('벤츠', source)
@@ -362,7 +355,7 @@ for screen, label in screen_titles.items():
         save('booking-calendar', source)
         if booking_scope:
             choose_booking_time(source, '정비 항목 선택')
-            source = wait_for('엔진오일 교환', ('BMW 520d', '정비 항목 선택'))
+            source = wait_for('엔진오일 교환', ('BMW 520d', '정비 항목 선택', '차량 변경', '차량 추가'))
             assert '브랜드 검색' not in source and '전화번호' not in source
             save('member-booking-services', source)
     if screen == 'admin':
