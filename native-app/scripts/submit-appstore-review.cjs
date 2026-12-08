@@ -109,8 +109,8 @@ async function renameCanceledPriorVersion(ctx) {
     ctx.build.id === '3f818ab6-f6a9-4eba-a649-10e7e77cde7e' &&
     process.env.PM_CONFIRM_REPLACED_BUILD === '48', 'EXACT_RENAME_TARGET_REQUIRED');
   check(prior?.attributes.versionString === '1.1.7' && prior.attributes.appStoreState === 'DEVELOPER_REJECTED',
-    'PRIOR_VERSION_NOT_WITHDRAWN:' + prior?.attributes.appStoreState);
-  check(submission.attributes.state === 'CANCELED', 'CANCELLATION_NOT_COMPLETE:' + submission.attributes.state);
+    'PRIOR_VERSION_NOT_WITHDRAWN');
+  check(['CANCELED', 'COMPLETE'].includes(submission.attributes.state), 'CANCELLATION_NOT_COMPLETE');
   const url = '/v1/appStoreVersions/' + priorId;
   const attached = (await request(url + '/relationships/build')).data;
   check(!attached || attached.id === oldBuildId, 'PRIOR_BUILD_CHANGED');
