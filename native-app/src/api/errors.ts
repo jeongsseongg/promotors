@@ -28,6 +28,7 @@ const messages: Record<string, string> = {
   BRANCH_RENAME_NOT_ALLOWED: '기존 지점 이름은 바꿀 수 없습니다.', INVALID_BRANCH: '지점을 확인해 주세요.',
   BOOKING_BUSINESS_CLOSED: '지점의 예약 가능한 시간을 확인해 주세요.', BOOKING_LUNCH_TIME: '점심시간에는 예약할 수 없습니다.',
   BOOKING_INVALID_DATE: '예약 날짜를 확인해 주세요.', BOOKING_INVALID_TIME: '예약 시간을 확인해 주세요.', BOOKING_SLOT_TAKEN: '이미 예약된 시간입니다.',
+  BOOKING_TIME_PASSED: '선택한 예약 시간이 지났습니다. 방문 날짜와 시간을 다시 선택해 주세요.',
   ACTIVE_BOOKING_EXISTS: '진행 중인 예약을 먼저 확인해 주세요.', BOOKING_INVALID_PROFILE: '회원정보의 이름·전화번호·차량을 확인해 주세요.',
   INVALID_ID: '아이디는 영문·숫자와 마침표·밑줄·하이픈으로 4~40자 입력해 주세요.',
   DUPLICATE_ADMIN_PASSWORD: '다른 관리자와 다른 비밀번호를 사용해 주세요.',
