@@ -3,13 +3,13 @@ import {Switch, Text, View} from 'react-native';
 import {Choice, Field} from '../../components/Controls';
 import type {BookingInput, JsonRecord} from '../../domain/types';
 import {ui} from '../../theme/styles';
-import {guestModelName, type GuestDraft} from './GuestIntake';
+import {vehicleModelName, type VehicleDraft} from './GuestIntake';
 
-export function GuestReview({guest, input, agreed, onAgree}: {guest: GuestDraft; input: BookingInput; agreed: boolean; onAgree: (value: boolean) => void}) {
+export function GuestReview({guest, input, agreed, onAgree}: {guest: VehicleDraft; input: BookingInput; agreed: boolean; onAgree: (value: boolean) => void}) {
   const phone = guest.phone.replace(/^(01\d)(\d{3,4})(\d{4})$/, '$1-$2-$3');
   const rows = [
     ['방문 지점', input.branch], ['방문 일정', input.date + ' · ' + input.time],
-    ['예약 차량', guestModelName(guest) + ' · ' + guest.car], ['성함', guest.name],
+    ['예약 차량', vehicleModelName(guest) + ' · ' + guest.car], ['성함', guest.name],
     ['정비 항목', input.services.join(', ')], ['요청사항', input.memo],
   ];
   return <View style={ui.stack}>

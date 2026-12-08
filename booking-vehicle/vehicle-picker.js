@@ -64,7 +64,7 @@ function brandLogo(id) {
   return icon;
 }
 
-export function mountVehiclePicker(root, { initialBrand, onSelect }) {
+export function mountVehiclePicker(root, { initialBrand, onSelect, onBack, context = '정비예약' }) {
   root.innerHTML = pickerMarkup;
   const get = selector => root.querySelector(selector);
   const heading = get('#g-vehicle-picker-title');
@@ -79,6 +79,7 @@ export function mountVehiclePicker(root, { initialBrand, onSelect }) {
   const manualButton = get('[data-vehicle-dialog-manual]');
   const manualActions = get('.pm-vehicle-manual-actions');
   const manualContinue = get('[data-vehicle-manual-continue]');
+  get('.pm-intake-context').textContent = context;
   let brand = initialBrand || null;
   let previousBrandQuery = '';
   let manual = false;
@@ -172,7 +173,7 @@ export function mountVehiclePicker(root, { initialBrand, onSelect }) {
   function showStep(query = '') {
     manual = false;
     heading.textContent = brand ? '모델을 선택해 주세요' : '수입차 브랜드를 선택하세요';
-    back.hidden = !brand;
+    back.hidden = !brand && !onBack;
     refreshMode();
     search.value = query;
     renderResults();
@@ -209,6 +210,7 @@ export function mountVehiclePicker(root, { initialBrand, onSelect }) {
   }
 
   back.addEventListener('click', () => {
+    if (!brand) { onBack?.(); return; }
     const previous = brand.id;
     brand = null;
     showStep(previousBrandQuery);

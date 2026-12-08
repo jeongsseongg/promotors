@@ -6,10 +6,12 @@ import {useNav, useServices} from '../../components/AppContext';
 import {DataState, useResource} from '../../components/DataState';
 import {ui} from '../../theme/styles';
 import {PasswordForm} from './PasswordForm';
+import {emptyVehicle, VehicleIntake, vehicleModelName, type VehicleDraft} from '../booking/GuestIntake';
 
 export function ProfileScreen() {
   const services = useServices(), nav = useNav(), [busy, setBusy] = useState(false), [error, setError] = useState(''), [saved, setSaved] = useState(false);
   const [form, setForm] = useState({name: '', model: '', phone: '', email: '', address: ''});
+  const [vehicle, setVehicle] = useState(emptyVehicle), [choosingVehicle, setChoosingVehicle] = useState(false);
   const resource = useResource(useCallback(() => services.account.load(), [services]));
   useEffect(() => {if (resource.data?.profile) {const p = resource.data.profile; setForm({name: p.name || '', model: p.model || '', phone: p.phone || '', email: p.email || '', address: p.address || ''});}}, [resource.data]);
   function update(key: keyof typeof form, value: string) {setForm(current => ({...current, [key]: value})); setSaved(false);}
@@ -22,12 +24,21 @@ export function ProfileScreen() {
     catch (e) {setError(e instanceof Error ? e.message : '정보를 저장하지 못했습니다. 입력 내용은 유지됩니다.');}
     finally {setBusy(false);}
   }
+  function chooseVehicle(draft: VehicleDraft) {
+    setVehicle(draft);
+    update('model', vehicleModelName(draft));
+    setChoosingVehicle(false);
+  }
+  if (choosingVehicle) return <VehicleIntake initial={vehicle} purpose="profile" onClose={() => setChoosingVehicle(false)} onComplete={chooseVehicle}/>;
   return <Screen title="내 차 · 회원정보" onBack={nav.back}>
     <DataState loading={resource.loading} error={resource.error} onRetry={resource.reload}/>
     {resource.data?.profile ? <View style={ui.card}><Text style={ui.heading}>내 정보</Text>
       <Field label="아이디" value={resource.data.profile.id} editable={false}/>
       <Field label="이름" value={form.name} onChangeText={v => update('name', v)}/>
-      <Field label="차량명" value={form.model} onChangeText={v => update('model', v)}/>
+      <View style={ui.stack}><Text style={ui.label}>내 차량</Text>
+        {form.model ? <Text style={ui.body}>{form.model}</Text> : null}
+        <Button secondary label={form.model ? '차량 모델 변경' : '내 차량 선택'} disabled={busy} onPress={() => setChoosingVehicle(true)}/>
+      </View>
       <Field label="차량번호" value={resource.data.profile.car} editable={false}/><Text style={ui.muted}>정비 이력을 연결하기 위해 차량번호 변경은 지점에 요청해 주세요.</Text>
       <Field label="휴대폰번호" value={form.phone} onChangeText={v => update('phone', v)} keyboardType="phone-pad"/>
       <Field label="이메일 (선택)" value={form.email} onChangeText={v => update('email', v)} autoCapitalize="none" keyboardType="email-address"/>

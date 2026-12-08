@@ -1,6 +1,6 @@
 import React from 'react';
 import {Switch, Text, View} from 'react-native';
-import {Field, MenuRow} from '../../components/Controls';
+import {Button, Field, MenuRow} from '../../components/Controls';
 import {useNav} from '../../components/AppContext';
 import {ui} from '../../theme/styles';
 
@@ -17,15 +17,18 @@ export function validateSignup(id: string, password: string, values: SignupValue
   if (!values.agreed) return '이용약관과 개인정보 처리 안내를 확인해 주세요.';
   return '';
 }
-export function SignupFields({values, onChange}: {values: SignupValues; onChange: (values: SignupValues) => void}) {
+export function SignupFields({values, onChange, onChooseVehicle}: {values: SignupValues; onChange: (values: SignupValues) => void; onChooseVehicle(): void}) {
   const nav = useNav();
   const field = (key: keyof SignupValues, value: string | boolean) => onChange({...values, [key]: value});
   return <View style={ui.stack}>
     <Text style={ui.muted}>비밀번호는 영문과 숫자를 포함해 10자 이상 입력해 주세요.</Text>
     <Field label="비밀번호 확인" value={values.confirmation} onChangeText={v => field('confirmation', v)} secureTextEntry textContentType="newPassword"/>
     <Field label="이름" value={values.name} onChangeText={v => field('name', v)} textContentType="name"/>
-    <Field label="차량명" placeholder="예: BMW 520d" value={values.model} onChangeText={v => field('model', v)}/>
-    <Field label="차량번호" placeholder="예: 12가3456" value={values.car} onChangeText={v => field('car', v)} autoCapitalize="characters"/>
+    <View style={ui.card}>
+      <Text style={ui.label}>내 차량</Text>
+      {values.model ? <Text style={ui.body}>{values.model} · {values.car}</Text> : null}
+      <Button secondary label={values.model ? '차량 다시 선택' : '내 차량 선택'} onPress={onChooseVehicle}/>
+    </View>
     <Field label="휴대폰번호" value={values.phone} onChangeText={v => field('phone', v)} keyboardType="phone-pad" textContentType="telephoneNumber"/>
     <Field label="생일" placeholder="1990-01-01" value={values.birthday} onChangeText={v => field('birthday', v)} keyboardType="numbers-and-punctuation" maxLength={10}/>
     <Field label="이메일 (선택)" value={values.email} onChangeText={v => field('email', v)} keyboardType="email-address" autoCapitalize="none" textContentType="emailAddress"/>

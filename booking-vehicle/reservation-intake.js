@@ -47,9 +47,16 @@ function feedback(input, message) {
   } else input.removeAttribute('aria-invalid');
 }
 
-export function mount(root, { initial = {}, onComplete }) {
+export function mount(root, { initial = {}, purpose = 'booking', onComplete, onBack }) {
   const draft = { vehicle: initial.vehicle || null, ...initial };
   const card = root.closest('[role="dialog"]');
+  const isBooking = purpose === 'booking';
+  const fieldsForPurpose = isBooking ? contactFields : contactFields.slice(0, 1);
+
+  function complete() {
+    const { selection, year } = draft.vehicle;
+    onComplete({ ...draft, model: year ? selection.model + ' · ' + year + '년식' : selection.model });
+  }
 
   function setStage(html) {
     root.innerHTML = html;
@@ -63,6 +70,8 @@ export function mount(root, { initial = {}, onComplete }) {
     card.scrollTop = 0;
     mountVehiclePicker(root, {
       initialBrand,
+      onBack,
+      context: isBooking ? '정비예약' : '내 차량',
       onSelect(selection) {
         if (draft.vehicle?.selection.model !== selection.model) draft.vehicle = { selection, year: '' };
         showYear();
@@ -81,7 +90,7 @@ export function mount(root, { initial = {}, onComplete }) {
           hint: '연식을 모르시면 비워두고 다음으로 진행해 주세요.',
         }, true)}
         <div class="pm-intake-actions">
-          <button type="submit" class="pm-booking-primary">다음</button>
+          <button type="submit" class="pm-booking-primary">${purpose === 'profile' ? '선택 완료' : '다음'}</button>
         </div>
       </form>
     </section>`);
@@ -98,7 +107,8 @@ export function mount(root, { initial = {}, onComplete }) {
         return;
       }
       draft.vehicle.year = value;
-      showContact();
+      if (purpose === 'profile') complete();
+      else showContact();
     });
   }
 
@@ -106,7 +116,7 @@ export function mount(root, { initial = {}, onComplete }) {
     setStage(`<section class="pm-intake-stage" aria-labelledby="g-intake-title">
       ${stageHeading('차량번호를 입력하세요')}
       <form id="guest-book-form" class="pm-intake-form" novalidate>
-        ${contactFields.map(field => fieldMarkup({
+        ${fieldsForPurpose.map(field => fieldMarkup({
           ...field, id: 'g-' + field.key, enterkeyhint: field.key === 'phone' ? 'done' : 'next',
         })).join('')}
         <div class="pm-intake-actions"><button type="submit" class="pm-booking-primary">다음</button></div>
@@ -115,7 +125,7 @@ export function mount(root, { initial = {}, onComplete }) {
     const title = root.querySelector('.pm-intake-title');
     const form = root.querySelector('form');
     const submit = form.querySelector('button[type=submit]');
-    const fields = contactFields.map(field => {
+    const fields = fieldsForPurpose.map(field => {
       const input = root.querySelector('#g-' + field.key);
       input.value = draft[field.key] || '';
       return { ...field, input, row: input.parentElement };
@@ -128,7 +138,7 @@ export function mount(root, { initial = {}, onComplete }) {
       lastVisible = Math.max(lastVisible, next < 0 ? fields.length - 1 : next);
       fields.forEach(({ row }, index) => { row.hidden = index > lastVisible; });
       title.textContent = lastVisible > 0 ? '연락처를 입력하세요' : '차량번호를 입력하세요';
-      submit.textContent = lastVisible === fields.length - 1 ? '지점 선택' : '다음';
+      submit.textContent = lastVisible === fields.length - 1 ? (isBooking ? '정비 항목 선택' : '차량 등록') : '다음';
     }
 
     function saveInputs() {
@@ -172,13 +182,48 @@ export function mount(root, { initial = {}, onComplete }) {
         return;
       }
       saveInputs();
-      const { selection, year } = draft.vehicle;
-      onComplete({ ...draft, model: year ? selection.model + ' · ' + year + '년식' : selection.model });
+      complete();
     });
     if (fields.every(field => field.valid(valueOf(field)))) lastVisible = fields.length - 1;
     revealAvailable();
   }
 
-  if (draft.vehicle?.selection) showContact();
-  else showPicker();
+  showPicker();
+}
+
+export function bindVehicleIntake(trigger, { model, car, purpose }) {
+  let selection;
+  function updateLabel() { trigger.textContent = model.value ? '차량 다시 선택' : '내 차량 선택'; }
+  updateLabel();
+  trigger.addEventListener('click', () => {
+    const card = trigger.closest('[role="dialog"]');
+    const children = [...card.children].filter(element => !element.hidden);
+    const previousLabel = card.getAttribute('aria-labelledby');
+    const previousScroll = card.scrollTop;
+    const root = document.createElement('div');
+    root.className = 'pm-booking-screen pm-account-vehicle-intake';
+    children.forEach(element => { element.hidden = true; });
+    card.append(root);
+
+    function returnToForm() {
+      root.remove();
+      children.forEach(element => { element.hidden = false; });
+      if (previousLabel === null) card.removeAttribute('aria-labelledby');
+      else card.setAttribute('aria-labelledby', previousLabel);
+      card.scrollTop = previousScroll;
+      trigger.focus({ preventScroll: true });
+    }
+
+    mount(root, { initial: { vehicle: selection, car: car.value }, purpose, onBack: returnToForm,
+      onComplete(draft) {
+        selection = draft.vehicle;
+        for (const [input, value] of purpose === 'signup' ? [[model, draft.model], [car, draft.car]] : [[model, draft.model]]) {
+          input.value = value;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        updateLabel();
+        returnToForm();
+      },
+    });
+  });
 }

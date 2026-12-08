@@ -7,6 +7,7 @@ import {ui} from '../../theme/styles';
 import {SignupFields, SignupValues, validateSignup} from './SignupFields';
 import {LoginCheck, LoginFields} from './LoginFields';
 import {authStyles as styles} from './authStyles';
+import {emptyVehicle, VehicleIntake, vehicleModelName, type VehicleDraft} from '../booking/GuestIntake';
 
 export function AuthScreen({signup = false}: {signup?: boolean}) {
   const services = useServices(), nav = useNav(), edited = useRef(false);
@@ -14,6 +15,7 @@ export function AuthScreen({signup = false}: {signup?: boolean}) {
   const [admin, setAdmin] = useState(false), [id, setId] = useState(''), [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true), [rememberId, setRememberId] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [profile, setProfile] = useState<SignupValues>({name: '', model: '', car: '', phone: '', birthday: '', email: '', address: '', confirmation: '', agreed: false});
+  const [vehicle, setVehicle] = useState(emptyVehicle), [choosingVehicle, setChoosingVehicle] = useState(false);
   useEffect(() => {
     if (signup || !services.rememberedLogin) return;
     let active = true;
@@ -38,13 +40,20 @@ export function AuthScreen({signup = false}: {signup?: boolean}) {
     } catch (e) {setError(e instanceof Error ? e.message : '로그인하지 못했습니다. 다시 시도해 주세요.');}
     finally {setBusy(false);}
   }
+  function chooseVehicle(draft: VehicleDraft) {
+    setVehicle(draft);
+    setProfile(current => ({...current, model: vehicleModelName(draft), car: draft.car}));
+    setError('');
+    setChoosingVehicle(false);
+  }
+  if (signup && choosingVehicle) return <VehicleIntake initial={vehicle} purpose="signup" onComplete={chooseVehicle} onClose={() => setChoosingVehicle(false)}/>;
   return <Screen title={signup ? '회원가입' : '회원 로그인'} plain hideHeader onBack={nav.back} contentStyle={styles.content}>
     <View style={styles.header}><Text accessibilityRole="header" style={styles.title}>{signup ? '회원 가입' : admin ? branchAdmin ? '업체 관리자 로그인' : '관리자 로그인' : '회원 로그인'}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={nav.back} style={styles.close}><Text style={styles.closeText}>×</Text></Pressable></View>
     <View style={styles.tabs}>{[['로그인', false], ['회원가입', true]].map(([label, selected]) => <Pressable key={String(label)} accessibilityRole="tab" accessibilityLabel={String(label)} accessibilityState={{selected: signup === selected}}
       onPress={() => nav.go({name: selected ? 'signup' : 'login'})} style={[styles.tab, signup === selected && styles.activeTab]}><Text style={[styles.tabText, signup === selected && styles.activeTabText]}>{label}</Text></Pressable>)}</View>
     <View style={styles.form}><LoginFields admin={admin} branchAdmin={branchAdmin} signup={signup} id={id} password={password} onId={value => {edited.current = true; setId(value);}} onPassword={setPassword}/>
-      {signup ? <SignupFields values={profile} onChange={setProfile}/> : <View style={styles.checks}>
+      {signup ? <SignupFields values={profile} onChange={setProfile} onChooseVehicle={() => setChoosingVehicle(true)}/> : <View style={styles.checks}>
         {!admin && services.rememberedLogin ? <LoginCheck label="아이디 기억하기" checked={rememberId} onChange={setRememberId}/> : null}
         <LoginCheck label="자동로그인" checked={remember} onChange={setRemember}/></View>}
       <Text accessibilityRole={error ? 'alert' : undefined} style={[ui.error, styles.error]}>{error}</Text></View>

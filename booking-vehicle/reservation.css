@@ -35,12 +35,13 @@
 
 #modal-card:has(.pm-booking-screen) .modal-x:hover { background: var(--booking-soft); }
 
-#modal #modal-card:has(#guest-booking-intake) {
+#modal #modal-card:has(#guest-booking-intake, .pm-account-vehicle-intake) {
   width: min(648px, calc(100% - 40px));
   min-height: min(576px, calc(100dvh - 40px));
 }
 
-#guest-booking-intake [hidden] { display: none; }
+:is(#guest-booking-intake, .pm-account-vehicle-intake) [hidden],
+#modal-card:has(> .pm-account-vehicle-intake) > [hidden] { display: none; }
 .pm-intake-nav { display: flex; align-items: center; min-height: 44px; margin-bottom: 12px; padding-right: 48px; }
 .pm-intake-nav:has(button:not([hidden])) .pm-intake-context { display: none; }
 .pm-intake-context { color: var(--booking-muted); font-size: .9375rem; font-weight: 500; }
