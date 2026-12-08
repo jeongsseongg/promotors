@@ -4468,6 +4468,14 @@ function privateGuestBookingPin() {
   return String(random[0] % 10000).padStart(4, '0');
 }
 
+function ensureBookingTime(selection) {
+  if (window.PMBookingTime?.isFuture(selection.selDate, selection.selTime)) return true;
+  cal.selDate = null;
+  cal.selTime = null;
+  renderCalendar('선택한 예약 시간이 지났거나 유효하지 않습니다. 방문 날짜와 시간을 다시 선택해주세요.');
+  return false;
+}
+
 function bindBookingSubmission(readSelection, review = null) {
   const actor = bookingActor();
   let bookingSubmitting = false;
@@ -4482,6 +4490,7 @@ function bindBookingSubmission(readSelection, review = null) {
     bookingSubmitting = true;
     submit.disabled = true;
     try {
+    if (!ensureBookingTime(selection)) return;
     const { services, memo } = readSelection();
     if (review && !review.validate()) return;
     if (!review && !actor.car) { pmAlert('예약할 차량을 선택해 주세요.'); return; }
@@ -4542,6 +4551,7 @@ function bindBookingSubmission(readSelection, review = null) {
       })()
     };
     if (!selectionCurrent()) return;
+    if (!ensureBookingTime(selection)) return;
     try {
       let savedBooking = booking;
       if (!member && getSupabaseConfig()) {
@@ -4582,7 +4592,11 @@ function bindBookingSubmission(readSelection, review = null) {
       if (!selectionCurrent()) return;
       submit.disabled = false;
       const code = String(error?.message || '');
-      if (code.includes('BOOKING_SLOT_TAKEN')) {
+      if (/BOOKING_TIME_PASSED|BOOKING_INVALID_DATE/.test(code)) {
+        cal.selDate = null;
+        cal.selTime = null;
+        renderCalendar('선택한 예약 시간이 지났거나 유효하지 않습니다. 방문 날짜와 시간을 다시 선택해주세요.');
+      } else if (code.includes('BOOKING_SLOT_TAKEN')) {
         renderCalendar('죄송합니다. 방금 다른 고객이 해당 시간을 예약했습니다.');
       } else if (code.includes('ACTIVE_BOOKING_EXISTS')) {
         await pmAlert('해당 차량번호로 접수된 예약이 이미 있습니다. 지점으로 문의해주세요.');

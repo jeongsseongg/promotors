@@ -33,6 +33,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Verify reservation time regression
+        run: node --test scripts/test-booking-time.cjs scripts/test-booking-time-sql.cjs
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
