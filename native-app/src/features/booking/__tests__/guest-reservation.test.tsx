@@ -4,7 +4,7 @@ import TestRenderer, {act, type ReactTestRenderer} from 'react-test-renderer';
 import App from '../../../App';
 import {Button, Choice, Field} from '../../../components/Controls';
 import {createQaEnvironment} from '../../../qa/fixture-services';
-import {Calendar} from '../Calendar';
+import {Calendar, dateKey} from '../Calendar';
 import {brands} from '../vehicleCatalog.data';
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -14,7 +14,21 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 
-it('차량·연락처를 순서대로 받고, 항목 선택과 동의 뒤 한 번만 예약한다', async () => {
+async function selectSchedule(tree: ReactTestRenderer) {
+  const choose = (label: string) => act(async () => {
+    const choice = tree.root.findAllByType(Choice).find(node => node.props.label === label)!;
+    expect(choice.props.disabled).not.toBe(true);
+    choice.props.onPress();
+  });
+  await choose('프로모터스 안산점');
+  const date = new Date();
+  date.setDate(date.getDate() + 3);
+  if (date.getDay() === 0) date.setDate(date.getDate() + 1);
+  await act(async () => {tree.root.findByType(Calendar).props.onSelect(dateKey(date));});
+  await choose('10:00');
+}
+
+it('지점과 일정 뒤 차량과 연락처를 받고, 항목 선택과 동의 뒤 한 번만 예약한다', async () => {
   const fixture = createQaEnvironment({screen: 'guest-booking'}, 'data:image/png;base64,qa');
   const create = jest.spyOn(fixture.services.guest, 'create');
   let tree!: ReactTestRenderer;
@@ -39,6 +53,10 @@ it('차량·연락처를 순서대로 받고, 항목 선택과 동의 뒤 한 �
   try {
     expect(brands).toHaveLength(25);
     expect(brands.flatMap(brand => brand.models)).toHaveLength(271);
+    expect(text()).toContain('예약 지점 선택');
+    expect(fields()).toHaveLength(0);
+    await selectSchedule(tree);
+    await press('차량 선택');
     await accessible('벤츠');
     await accessible('E-Class');
     expect(text()).toContain('연식을 입력하세요');
@@ -48,16 +66,7 @@ it('차량·연락처를 순서대로 받고, 항목 선택과 동의 뒤 한 �
     expect(fields().map(field => field.props.label)).toEqual(['차량번호', '성함']);
     await fill('성함', '테스트 고객');
     await fill('전화번호', '010-0000-0000');
-    await press('지점 선택');
-    await choose('프로모터스 안산점');
-    const calendar = tree.root.findByType(Calendar);
-    const future = new Date();
-    future.setDate(future.getDate() + 3);
-    while (future.getDay() === 0) future.setDate(future.getDate() + 1);
-    const day = [future.getFullYear(), String(future.getMonth() + 1).padStart(2, '0'), String(future.getDate()).padStart(2, '0')].join('.');
-    await act(async () => {calendar.props.onSelect(day);});
-    await choose('10:00');
-    await press('예약하기');
+    await press('정비 항목 선택');
     expect(text()).toContain('정비 항목 선택');
     await fill('요청사항', '브레이크 소음 확인');
     await press('다음');
@@ -80,6 +89,28 @@ it('차량·연락처를 순서대로 받고, 항목 선택과 동의 뒤 한 �
       model: '벤츠 E-Class', car: '123가4567', phone: '01000000000', services: ['엔진오일 교환'], privacyConsent: true,
     }));
     expect(create.mock.calls[0][0]).not.toHaveProperty('bookingPin');
+    expect(text()).toContain('예약 신청이 접수되었어요.');
+  } finally {await act(async () => {tree.unmount();});}
+});
+
+it('로그인한 회원은 등록 차량으로 일정 다음에 정비 항목을 선택하고 회원 예약을 신청한다', async () => {
+  const fixture = createQaEnvironment({screen: 'booking'}, 'data:image/png;base64,qa');
+  const memberCreate = jest.spyOn(fixture.services.bookings, 'create');
+  const guestCreate = jest.spyOn(fixture.services.guest, 'create');
+  let tree!: ReactTestRenderer;
+  await act(async () => {tree = TestRenderer.create(<App services={fixture.services} push={fixture.push} initialRoute={fixture.initialRoute}/>);});
+  const text = () => tree.root.findAllByType(Text).flatMap(node => node.props.children).join(' ');
+  const press = (label: string) => act(async () => {tree.root.findAllByType(Button).find(node => node.props.label === label)!.props.onPress();});
+  try {
+    await selectSchedule(tree);
+    expect(text()).toContain('BMW 520d');
+    await press('정비 항목 선택');
+    expect(text()).toContain('BMW 520d');
+    expect(tree.root.findAllByType(Field).map(field => field.props.label)).toEqual(['요청사항']);
+    await act(async () => {tree.root.findAllByType(Choice).find(node => node.props.label === '엔진오일 교환')!.props.onPress();});
+    await press('예약 신청하기');
+    expect(memberCreate).toHaveBeenCalledWith(expect.objectContaining({branch: '프로모터스 안산점', time: '10:00', services: ['엔진오일 교환']}));
+    expect(guestCreate).not.toHaveBeenCalled();
     expect(text()).toContain('예약 신청이 접수되었어요.');
   } finally {await act(async () => {tree.unmount();});}
 });

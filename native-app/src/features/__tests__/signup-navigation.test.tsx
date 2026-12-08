@@ -1,5 +1,5 @@
 import React from 'react';
-import {Switch} from 'react-native';
+import {Switch, Text} from 'react-native';
 import TestRenderer, {act, ReactTestRenderer} from 'react-test-renderer';
 import App from '../../App';
 import {Field, MenuRow, Button} from '../../components/Controls';
@@ -17,7 +17,7 @@ jest.mock('react-native-safe-area-context', () => ({
 Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
 const trees: ReactTestRenderer[] = [];
 const values = [['아이디', 'signup-example'], ['비밀번호', 'Example12345!'], ['비밀번호 확인', 'Example12345!'],
-  ['이름', '예시 가입자'], ['차량명', '예시 차량'], ['차량번호', '12가3456'], ['휴대폰번호', '01000000000'],
+  ['이름', '예시 가입자'], ['휴대폰번호', '01000000000'],
   ['생일', '1990-01-01'], ['이메일 (선택)', 'example@example.invalid'], ['주소 (선택)', '예시 주소']];
 
 async function mount() {
@@ -29,7 +29,13 @@ async function mount() {
 }
 function fields(tree: ReactTestRenderer) {return tree.root.findAllByType(Field);}
 async function fill(tree: ReactTestRenderer) {
+  const press = (label: string) => act(async () => {tree.root.findAllByType(Button).find(row => row.props.label === label)!.props.onPress();});
+  const select = (label: string) => act(async () => {tree.root.findAll(row => row.props.accessibilityLabel === label && typeof row.props.onPress === 'function')[0].props.onPress();});
   for (const [label, value] of values) await act(async () => {fields(tree).find(row => row.props.label === label)!.props.onChangeText(value);});
+  await press('내 차량 선택');
+  await select('벤츠'); await select('E-Class'); await press('다음');
+  await act(async () => {fields(tree).find(row => row.props.label === '차량번호')!.props.onChangeText('12가3456');});
+  await press('차량 등록');
   await act(async () => {tree.root.findAllByType(Switch).find(row => row.props.accessibilityLabel === '필수 이용 안내 동의')!.props.onValueChange(true);});
 }
 async function menu(tree: ReactTestRenderer, title: string) {
@@ -41,6 +47,7 @@ async function back(tree: ReactTestRenderer, title: string) {
 function assertBlank(tree: ReactTestRenderer) {
   for (const [label] of values) expect(fields(tree).find(row => row.props.label === label)?.props.value).toBe('');
   expect(tree.root.findAllByType(Switch).find(row => row.props.accessibilityLabel === '필수 이용 안내 동의')?.props.value).toBe(false);
+  expect(tree.root.findAllByType(Button).some(row => row.props.label === '내 차량 선택')).toBe(true);
 }
 afterEach(async () => {await act(async () => {trees.splice(0).forEach(tree => tree.unmount());});});
 
@@ -48,6 +55,7 @@ test.each(['이용약관', '개인정보 처리방침'])('회원가입 입력과
   const {tree} = await mount(); await fill(tree);
   await menu(tree, title); await back(tree, title);
   for (const [label, value] of values) expect(fields(tree).find(row => row.props.label === label)?.props.value).toBe(value);
+  expect(tree.root.findAllByType(Text).flatMap(row => row.props.children).join(' ').replace(/\s+/g, ' ')).toContain('벤츠 E-Class · 12가3456');
   expect(tree.root.findAllByType(Switch).find(row => row.props.accessibilityLabel === '필수 이용 안내 동의')?.props.value).toBe(true);
 });
 
@@ -71,4 +79,24 @@ test('약관을 보는 동안 로그인·로그아웃하거나 계정이 바뀌�
   await act(async () => {auth.update({profile: {id: 'qa-second', name: '다른 예시 계정'}});});
   await act(async () => {await auth.session.logout();});
   await back(tree, '이용약관'); assertBlank(tree);
+});
+
+test('내 차에서 사진 목록으로 바꾼 모델과 연식을 저장하고 등록 차량번호를 유지한다', async () => {
+  const environment = createQaEnvironment({screen: 'mypage'}, 'data:image/png;base64,qa');
+  const save = jest.spyOn(environment.services.account, 'updateProfile');
+  let tree!: ReactTestRenderer;
+  await act(async () => {tree = TestRenderer.create(<App services={environment.services} push={environment.push} initialRoute={{name: 'profile'}}/>);});
+  trees.push(tree);
+  const press = (label: string) => act(async () => {tree.root.findAllByType(Button).find(row => row.props.label === label)!.props.onPress();});
+  const plate = fields(tree).find(row => row.props.label === '차량번호')!.props.value;
+  await press('차량 모델 변경');
+  for (const choice of ['벤츠', 'E-Class']) await act(async () => {
+    tree.root.findAll(row => row.props.accessibilityLabel === choice && typeof row.props.onPress === 'function')[0].props.onPress();
+  });
+  await act(async () => {fields(tree).find(row => row.props.label === '연식 · 선택')!.props.onChangeText('2022');});
+  await press('선택 완료');
+  expect(fields(tree).find(row => row.props.label === '차량번호')?.props).toMatchObject({value: plate, editable: false});
+  await press('정보 저장');
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({model: '벤츠 E-Class · 2022년식'}));
+  expect(save.mock.calls[0][0]).not.toHaveProperty('car');
 });
