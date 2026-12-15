@@ -1,0 +1,109 @@
+#period-dialog.calendar-picker{width:min(740px,calc(100% - 32px));max-width:calc(100% - 32px);height:min(748px,calc(100dvh - 40px));max-height:calc(100dvh - 40px);padding:0;border:1px solid var(--line);border-radius:18px;overflow:hidden;font-size:14px}
+#period-dialog .calendar-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:19px 23px;border-bottom:1px solid var(--line)}
+#period-dialog .calendar-heading h2{font-size:18px;margin:0;color:var(--blue)}
+#period-dialog .calendar-heading>span{color:var(--muted);font-size:11px}
+#period-dialog .calendar-body{display:grid;grid-template-columns:206px minmax(0,1fr);flex:1;min-height:0}
+#period-dialog[open]{display:flex;flex-direction:column}
+#period-dialog .calendar-presets{display:flex;flex-direction:column;flex-wrap:nowrap;gap:4px;min-width:0;margin:0;padding:14px 12px;overflow-y:auto;overflow-x:hidden;border-right:1px solid var(--line);scrollbar-width:thin}
+#period-dialog .calendar-preset{flex-shrink:0;width:100%;min-height:41px;padding:10px 12px;border:0;border-radius:9px;background:transparent;color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer;white-space:normal;word-break:keep-all}
+#period-dialog .calendar-preset:hover{background:var(--soft)}
+#period-dialog .calendar-preset[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:650}
+#period-dialog .calendar-pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+#period-dialog .calendar-dates{display:grid;grid-template-columns:minmax(0,1fr) 23px minmax(0,1fr);align-items:center;gap:9px;padding:18px;border-bottom:1px solid var(--line)}
+#period-dialog .calendar-date{min-width:0;min-height:52px;padding:11px 10px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font:inherit;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer}
+#period-dialog .calendar-date[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
+#period-dialog .calendar-range-arrow{font-size:21px;text-align:center;color:#6b7b90}
+#period-dialog .calendar-nav{display:grid;grid-template-columns:34px 34px minmax(0,1fr) 34px 34px;align-items:center;padding:10px 15px 5px;gap:3px}
+#period-dialog .calendar-nav strong{text-align:center;font-size:16px;font-weight:650;white-space:nowrap}
+#period-dialog .calendar-nav button{height:38px;width:34px;border:0;border-radius:8px;background:#fff;font:inherit;font-size:24px;color:var(--blue);cursor:pointer}
+#period-dialog .calendar-nav button:hover:enabled{background:var(--soft)}
+#period-dialog .calendar-nav button:disabled{color:#bdc6d3;cursor:default}
+#period-dialog .calendar-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:8px 18px 12px;border-bottom:1px solid var(--line)}
+#period-dialog .calendar-weekday{padding:5px 0;text-align:center;font-size:13px;font-weight:550;color:var(--muted)}
+#period-dialog .calendar-months{flex:1;min-height:0;padding:0 18px 20px;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#period-dialog .calendar-month-block{padding-top:20px}
+#period-dialog .calendar-month-block h3{margin:0 0 12px;padding:0 5px;font-size:14px;font-weight:550;color:var(--muted)}
+#period-dialog .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px 0;margin:0}
+#period-dialog .calendar-day{position:relative;min-height:42px;width:100%;padding:7px 0;border:1px solid transparent;border-radius:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;font-weight:550;cursor:pointer}
+#period-dialog .calendar-day:hover:enabled{box-shadow:inset 0 0 0 1px #b9cbe8;border-radius:7px}
+#period-dialog .calendar-day.in-range{background:var(--soft)}
+#period-dialog .calendar-day.range-start{background:linear-gradient(to right,transparent 50%,var(--soft) 50%)}
+#period-dialog .calendar-day.range-end{background:linear-gradient(to left,transparent 50%,var(--soft) 50%)}
+#period-dialog .calendar-day.range-start.range-end{background:transparent}
+#period-dialog .calendar-day.calendar-today{color:var(--blue);border-color:#dbe5f5;border-radius:8px}
+#period-dialog .calendar-day.range-edge{color:#fff;font-weight:700}
+#period-dialog .calendar-day>span{position:relative;z-index:1}
+#period-dialog .calendar-day.range-edge::before{content:"";position:absolute;top:2px;bottom:2px;left:50%;width:min(40px,100%);transform:translateX(-50%);background:var(--blue);border-radius:7px}
+#period-dialog .calendar-day:disabled{color:#b8c0cc;cursor:default}
+#period-dialog .calendar-date:focus-visible,#period-dialog .calendar-day:focus-visible,#period-dialog .calendar-preset:focus-visible,#period-dialog .calendar-nav button:focus-visible{outline:2px solid var(--blue);outline-offset:2px;z-index:1}
+#period-dialog .calendar-footer{padding:12px 20px 17px;border-top:1px solid var(--line);background:#fff}
+#period-dialog .calendar-help{min-height:19px;margin:0 0 10px;color:var(--muted);font-size:11px;line-height:1.6}
+#period-dialog .calendar-actions{display:flex;justify-content:flex-end;gap:10px}
+#period-dialog .calendar-actions button{min-height:48px;width:145px;padding:10px 20px;border:0;border-radius:10px;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+#period-dialog .calendar-cancel{background:#f2f4f7;color:var(--ink)}
+#period-dialog .calendar-confirm{background:var(--yellow);color:var(--blue)}
+#period-dialog .calendar-confirm:disabled{background:#e7ecf4;color:#8b9ab0;cursor:default}
+#period-dialog .calendar-quick{display:none}
+@media(max-width:600px){
+ body:has(#period-dialog.calendar-picker[open]){overflow:hidden}
+ #period-dialog.calendar-picker{width:calc(100% - 24px);max-width:calc(100% - 24px);height:fit-content;max-height:calc(100dvh - 32px);border-radius:16px}
+ #period-dialog .calendar-heading{padding:16px}
+ #period-dialog .calendar-heading h2{font-size:17px}
+ #period-dialog .calendar-heading>span{display:none}
+ #period-dialog .calendar-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 38px;gap:6px;padding:14px 16px 10px;flex-shrink:0}
+ #period-dialog .calendar-shortcut,#period-dialog .calendar-more-control{min-width:0;min-height:38px;padding:6px 4px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:12px;text-align:center;cursor:pointer}
+ #period-dialog .calendar-shortcut[aria-pressed=true]{border-color:var(--blue);color:var(--blue);background:var(--soft);font-weight:650}
+ #period-dialog .calendar-more-control{position:relative;display:grid;place-items:center;padding:0;background:#f5f7fb;font-size:23px}
+ #period-dialog .calendar-more-control:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+ #period-dialog .calendar-more{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+ #period-dialog .calendar-body{display:flex;flex-direction:column;flex:0 1 auto}
+ #period-dialog .calendar-presets{display:none}
+ #period-dialog .calendar-pane{flex:0 1 auto}
+ #period-dialog .calendar-dates{padding:3px 16px 12px;gap:5px;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr)}
+ #period-dialog .calendar-date{min-height:46px;padding:8px 4px;font-size:17px}
+ #period-dialog .calendar-nav{padding:8px 16px 3px;grid-template-columns:38px minmax(0,1fr) 38px}
+ #period-dialog .calendar-nav button:first-child,#period-dialog .calendar-nav button:last-child{display:none}
+ #period-dialog .calendar-nav strong{font-size:15px}
+ #period-dialog .calendar-weekdays{padding:6px 16px;border:0}
+ #period-dialog .calendar-months{flex:0 1 auto;padding:0 16px 10px;max-height:calc(100dvh - 320px)}
+ #period-dialog .calendar-month-block{padding-top:0}
+ #period-dialog .calendar-month-block h3{display:none}
+ #period-dialog .calendar-day{min-height:40px;font-size:14px}
+ #period-dialog .calendar-grid{row-gap:3px}
+ #period-dialog .calendar-footer{padding:10px 16px 16px;flex-shrink:0}
+ #period-dialog .calendar-actions button{flex:1;width:auto}
+}
+body:has(#period-dialog[open]){overflow:hidden}
+#period-dialog .calendar-preset:disabled,
+#period-dialog .calendar-shortcut:disabled{color:var(--muted);background:transparent;cursor:default}
+#period-dialog .calendar-nav button:disabled,#period-dialog .calendar-day:disabled{opacity:1}
+#period-dialog .calendar-day.calendar-today:disabled{border-color:transparent}
+#period-dialog .calendar-help{font-size:var(--small)}
+#period-dialog .calendar-confirm:hover:enabled{box-shadow:inset 0 0 0 2px var(--blue)}
+#period-dialog .calendar-cancel:hover{background:var(--soft)}
+#period-dialog .calendar-more{padding:0;border:0}
+#period-dialog .calendar-nav button{padding:0;line-height:1}
+#period .date-label{color:var(--muted)}
+#period{min-height:44px;gap:10px}
+@media(max-width:600px){
+ #period{gap:8px}
+ #period-dialog .calendar-dates{margin-top:0}
+ #period-dialog .calendar-help{font-size:12px}
+ #period-dialog .calendar-date{font-size:clamp(14px,4.3vw,17px)}
+}
+@media(max-height:540px){
+ #period-dialog.calendar-picker{overflow-y:auto}
+ #period-dialog .calendar-body{flex-shrink:0;min-height:340px}
+ #period-dialog .calendar-months{max-height:none}
+ #period-dialog .calendar-footer{position:sticky;bottom:0;z-index:2}
+}
+#period-dialog .calendar-heading>span{font-size:12px}
+#period-dialog .calendar-date{white-space:nowrap}
+@media(min-width:601px) and (min-height:735px){
+ #period-dialog .calendar-presets{gap:2px;padding-block:10px}
+ #period-dialog .calendar-preset{flex:1 0 0;min-height:32px;padding-block:4px}
+}
+@media(max-width:600px){
+ #period-dialog .calendar-more-control{gap:0}
+ #period-dialog .calendar-nav button{width:100%}
+}

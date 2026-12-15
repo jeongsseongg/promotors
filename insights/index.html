@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>프로모터스 방문 분석</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" as="font" href="/regular.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="/bold.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="bellore.css">
+  <link rel="stylesheet" href="promotors.css">
+  <link rel="stylesheet" href="calendar.css">
+  <link rel="stylesheet" href="keywords.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<aside class="sidebar">
+  <a class="brand" href="#home"><b>PRO<span>MOTORS</span></b><span>프로모터스 방문 분석</span></a>
+  <p class="nav-caption">사이트 현황</p>
+  <nav id="desktop-nav" aria-label="주 메뉴"></nav>
+  <div class="sidebar-note"><i class="status-dot"></i><div>내 컴퓨터에서만 보기<small>실제 방문 기록 기준<br>고객 연락처 제외</small></div></div>
+</aside>
+<div class="app-shell">
+  <header class="app-header">
+    <div class="breadcrumb">프로모터스 <span> / </span> 방문 분석 <span> / </span> <strong id="crumb"></strong></div>
+    <a class="mobile-brand" href="#home">프로모터스</a>
+    <div class="header-actions">
+      <span class="preview-badge">로컬 미리보기</span>
+      <button class="icon-button" aria-label="도움말" id="help"></button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="page-intro">
+      <div><h1></h1><p id="subtitle"></p></div>
+      <button id="copy" class="date-button">요약 복사</button>
+    </div>
+    <div class="toolbar">
+      <button id="period" class="date-button" aria-haspopup="dialog" aria-controls="period-dialog">
+        <span id="date-icon"></span><span id="range"></span><span class="date-label"></span><span aria-hidden="true">⌄</span>
+      </button>
+      <div id="scope"></div>
+    </div>
+    <div id="view" class="view-stack"></div>
+    <footer class="page-footer" id="foot"></footer>
+  </main>
+</div>
+<nav id="mobile-nav" aria-label="하단 메뉴"></nav>
+<dialog class="info-dialog" aria-labelledby="dialog-title">
+  <div class="dialog-head"><h2 id="dialog-title"></h2><button aria-label="닫기" id="close" class="icon-button">×</button></div>
+  <div id="body"></div>
+</dialog>
+<dialog id="period-dialog" class="info-dialog" aria-labelledby="period-title"></dialog>
+<output hidden id="notice" aria-live="polite"></output>
+</body>
+</html>

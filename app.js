@@ -1447,6 +1447,10 @@ function clearModalScreen() { saveScreenState({ modal: '' }); }
    화면(뷰) 전환 — 오른쪽만 변경, 왼쪽 고정
    ============================================================ */
 function showView(name) {
+  if (name === 'adm-insights') {
+    if (isTopAdmin() && authToken) location.assign('/insights/');
+    return;
+  }
   if (activityCurrentView !== name) flushViewDwell();
   activityCurrentView = name;
   if (name.startsWith('adm-') && !canUseAdminView(name)) {
@@ -9594,6 +9598,7 @@ async function openAdminSettingsPage() {
         <div class="brand-menu-list">
           <button type="button" data-adm-view="adm-prod"><span aria-hidden="true">${MYPAGE_ICONS.doc}</span><strong>상품관리</strong><small>메인</small><em>${productCount}개</em><i>›</i></button>
           <button type="button" data-adm-view="adm-settings"><span aria-hidden="true">${MYPAGE_ICONS.lock}</span><strong>보안</strong><small>메인</small><em>설정 확인</em><i>›</i></button>
+          <button type="button" data-adm-view="adm-insights"><span aria-hidden="true">${MYPAGE_ICONS.search}</span><strong>방문 통계</strong><small>통합</small><em>광고·키워드</em><i>›</i></button>
           ${isDeveloper() ? `<button type="button" data-adm-view="adm-activity"><span aria-hidden="true">${MYPAGE_ICONS.search}</span><strong>분석</strong><small>개발자</small><em>최근 활동</em><i>›</i></button>` : ''}
         </div>
       </section>` : ''}
