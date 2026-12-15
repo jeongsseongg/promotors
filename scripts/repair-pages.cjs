@@ -28,10 +28,10 @@ function details(row,ctx) {
   const branch=shop?shop.label:'프로모터스';
   const brandUrl='/cases/brands/'+row.make+'/';
   const task=label(row,topics);
-  const title=model.replace(' 모델 미표기','')+' '+task;
+  const title=row.automatic?row.sourceTitle:model.replace(' 모델 미표기','')+' '+task;
   const parts=row.parts.filter(name=>!task.includes(name));
   const info=parts.length?'원문에서 다룬 항목 · '+parts.join(', '):'';
-  const detail=text===task ? info || model.replace(' 모델 미표기','')+' 차량의 '+task+' 기록입니다.' : text;
+  const detail=row.automatic && text===title?branch+' · '+topics[row.jobs[0]].name:text===task ? info || model.replace(' 모델 미표기','')+' 차량의 '+task+' 기록입니다.' : text;
   const description=[model,branch,date,'정비사례'].join(' ')+' · '+(text===task?task+(info?' · '+parts.join(', '):''):text);
   const intro=`<div class="record-byline">
     <span itemprop="author" itemscope itemtype="https://schema.org/Organization">
@@ -62,12 +62,21 @@ function writeSitemap(out,base,pages) {
   const file=path.join(out,'sitemap.xml');
   const sitemap=fs.readFileSync(file,'utf8');
   const records=pages.filter(page=>page.type==='Article');
-  const links=records.map(page=>'  <url><loc>'+base+page.url+'</loc></url>').join('\n');
+  const extras=pages.filter(p=>['/cases/general/','/cases/brands/other/'].includes(p.url));
+  const links=[...records,...extras].map(page=>'  <url><loc>'+base+page.url+'</loc></url>').join('\n');
   const xml=sitemap.replace('</urlset>',links+'\n</urlset>');
   const urls=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]).sort();
   const expected=[base+'/',...pages.map(p=>base+p.url)].sort();
   if (new Set(urls).size!==urls.length || JSON.stringify(urls)!==JSON.stringify(expected))
     throw Error('사이트맵과 공개 페이지가 다르거나 중복된 주소가 있습니다.');
+  const titles=new Set(), descriptions=new Set();
+  for(const page of records) {
+    const id=page.url.split('/').at(-2);
+    if(titles.has(page.title)) page.title+=' · '+id;
+    if(descriptions.has(page.summary)) page.summary+=' · 기록 '+id;
+    titles.add(page.title);
+    descriptions.add(page.summary);
+  }
   if (new Set(records.map(p=>p.title)).size!==records.length ||
       new Set(records.map(p=>p.summary)).size!==records.length) throw Error('중복된 사례 제목 또는 설명');
   fs.writeFileSync(file,xml);

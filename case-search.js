@@ -51,7 +51,7 @@ function family(make,model) {
   return Object.keys(catalog).sort((a,b)=>b.length-a.length).find(key=>model.startsWith(key+' '));
 }
 
-const postImage = r=>'https://promotors-site.pages.dev/api/naver-blog?img='+encodeURIComponent(r.image);
+const postImage = r=>!r.image?'/images/logo-lockup.png':'https://promotors-site.pages.dev/api/naver-blog?img='+encodeURIComponent(r.image);
 
 function tile(kind, entry, data, active) {
   const {key,name,make,row,count} = entry;
@@ -110,7 +110,7 @@ function resultCard(r, data) {
   const img = el('img');
   img.src = postImage(r);
   img.loading='lazy';
-  img.alt = r.title+' 정비 글 대표 사진';
+  img.alt = r.image?r.title+' 정비 글 대표 사진':'프로모터스';
   const branch = data.branch[r.branch]||'프로모터스';
   const date = r.date.replaceAll('-','.');
   const text = el('div','cf-copy');

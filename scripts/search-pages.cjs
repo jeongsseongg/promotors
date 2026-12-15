@@ -3,6 +3,16 @@ const path = require('node:path');
 const { branches, topics, brands, pictures } = require('./repair-records.cjs');
 const {route,details,writeSitemap} = require('./repair-pages.cjs');
 const archive = require('./repair-archive.json');
+const updates = require('./repair-updates.json');
+for (const post of updates) {
+  if (!/^\d{9,15}$/.test(post.id) || !['lsh861124','yjjs01251'].includes(post.blog) ||
+      (post.branch && !branches[post.branch]) || !post.sourceTitle || !post.cars.length) throw Error('자동 수집 데이터 오류');
+  if (post.cars.some(c=>c.brand==='other') && !archive.brands.some(b=>b.slug==='other'))
+    archive.brands.push({slug:'other',name:'기타 차량'});
+  if (post.cars.some(c=>c.topics.includes('general')))
+    archive.categories.general=['기타 정비','어떤 작업을 진행했나요?','프로모터스 지점별 기타 정비 기록과 네이버 원문을 확인하세요.','차종과 주행거리, 정비를 원하는 항목을 알려주세요.'];
+  archive.posts.push(post);
+}
 const allBrands = Object.fromEntries(archive.brands.map(b=>[b.slug,b]));
 const featured = Object.values(topics).flatMap(t=>t.cases);
 const original = new Map(featured.map(row=>[row[2],row]));
@@ -22,6 +32,7 @@ function collect(post, car) {
   row.sourceTitle = post.sourceTitle;
   row.parts = post.parts||[];
   row.work = car.text;
+  if (updates.includes(post)) row.automatic=true;
   row.model = car.model;
   row.make = car.brand;
   row.jobs = car.topics;
@@ -98,7 +109,7 @@ function layout({url, title, heading, summary, body, parent, parentLabel, image,
 <h1 itemprop="${article?'headline':'name'}">${esc(heading || title)}</h1>
 ${intro || `<p itemprop="description">${esc(summary)}</p>`}
 <a class="action" href="/?reserve=1">정비 예약하기</a>
-</div>${image ? `<img itemprop="image" src="${image}" alt="${heading} 지점 안내">` : article ? `<img itemprop="image" fetchpriority="high" src="${esc(picture(cover[2]))}" alt="${esc(cover[3])} 정비 기록 대표 사진">` : cover ? pictureLink(cover,true) : ''}</div></div>`;
+</div>${image ? `<img itemprop="image" src="${image}" alt="${heading} 지점 안내">` : article ? `<img itemprop="image" fetchpriority="high" src="${esc(picture(cover[2]))}" alt="${pictures[cover[2]]?esc(cover[3])+' 정비 기록 대표 사진':'프로모터스'}">` : cover ? pictureLink(cover,true) : ''}</div></div>`;
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -159,6 +170,7 @@ function topicList(exclude) {
 
 const imageProxy = 'https://promotors-site.pages.dev/api/naver-blog?img=';
 const picture = id => {
+  if (pictures[id]===null) return base+logo;
   if (!pictures[id]) throw Error('Missing blog image ' + id);
   return imageProxy + encodeURIComponent(pictures[id]);
 };

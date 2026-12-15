@@ -1,0 +1,83 @@
+name: Sync Naver repair cases
+
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: "새 글이 없어도 운영 사이트맵을 다시 빌드하고 검증"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: naver-repair-cases
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    outputs:
+      publish: ${{ steps.feed.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: feed
+        name: Check both public feeds and the live sitemap
+        run: python -B scripts/naver_cases.py
+      - uses: actions/setup-node@v4
+        if: steps.feed.outputs.changed == 'true'
+        with:
+          node-version: 24
+      - name: Validate new records before publishing
+        if: steps.feed.outputs.changed == 'true'
+        run: |
+          npm run build
+          node -e "const fs=require('fs'); for(const p of require('./scripts/repair-updates.json')) fs.accessSync('dist/cases/records/'+p.id+'/index.html')"
+      - name: Persist only the append-only repair records
+        if: steps.feed.outputs.changed == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- scripts/repair-updates.json
+          git diff --cached --check
+          git commit -m 'scripts/repair-updates.json 공개 정비사례 추가'
+          git push origin HEAD:main
+
+  publish:
+    needs: collect
+    if: needs.collect.result == 'success' && (needs.collect.outputs.publish == 'true' || inputs.rebuild == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      # Push events from GITHUB_TOKEN do not run the deployment workflow.
+      - name: Run the existing production deployment on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  verify:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Verify published canonical address and sitemap
+        run: python3 -B scripts/naver_cases.py --verify
