@@ -18,7 +18,11 @@ const logs=[
 const visits=sessionsFor(logs,[{id:'x',branch:'안산',status:'취소'}]);
 const messages=[{bid:'x',audience:'admin',state:'failed',n:4,reason:'key',kind:'reservation_received'}];
 test('광고 검색어와 등록 키워드, 지점, 중복 클릭, 예약 원본과 메시지를 분리한다',()=>{
-  const rows=paths(visits,'',true,{messages});
+  const allPaths=paths(visits,'',true,{messages});
+  const rows=allPaths.filter(r=>r.calls||r.sms||r.bookings);
+  assert.deepEqual(allPaths.filter(r=>r.branch==='부천').map(r=>[r.keyword,r.times,r.stopped,r.sms,r.failed]).sort(),
+    [['볼보엔진오일',1,1,0,0],['',0,0,1,1]].sort());
+  assert.equal(allPaths.length,4);
   assert.equal(rows.length,3);
   const call=rows.find(r=>r.calls);
   assert.equal(call.calls,2);
