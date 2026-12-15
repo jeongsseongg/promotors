@@ -1,3 +1,18 @@
+.branch-large .branch-tel {
+  display: flex;
+  gap: 8px 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.branch-tel .pm-branch-sms {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 1rem;
+}
 #adm-activity-body .activity-view-tabs {
   grid-template-columns: repeat(4,minmax(0,1fr));
 }
@@ -22,6 +37,29 @@
   font-size: .875rem;
 }
 .pm-conversions p { margin-top: 8px; }
+.pm-paths label, .pm-paths summary span {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: .875rem;
+  line-height: 1.6;
+}
+.pm-paths :is(input,select,button) {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px;
+  margin-top: 8px;
+  color: var(--navy);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 8px;
+  font-size: 1rem;
+}
+.pm-paths details { border-bottom: 1px solid var(--line); }
+.pm-paths details[open] { padding-bottom: 16px; }
+.pm-paths details[open] summary { padding-bottom: 0; }
+.pm-paths .pm-path-warning { color: var(--red); font-weight: 700; }
 .pm-conversions dl {
   display: grid;
   gap: 8px 16px;

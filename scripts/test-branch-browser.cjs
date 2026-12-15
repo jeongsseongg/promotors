@@ -28,10 +28,10 @@ async function fixture(browser, errors) {
   await page.route('https://wcs.naver.net/wcslog.js',r=>r.fulfill({
     contentType:'text/javascript',body:'window.sent=[];window.wcs={inflow:d=>sent.push(d),trans:x=>sent.push(x)};window.wcs_do=()=>sent.push("PV");'
   }));
-  await page.goto(host+'/?n_media=1&n_query=test');
+  await page.goto(host+'/?n_media=1&n_query=test&n_keyword=paid&n_match=2&n_keyword_id=nkw-a001-01-00000055555555');
   await page.evaluate(()=>{
-    store.setLocal('pm-branches',PHONE_BOOKING_BRANCHES.map(b=>({name:'프로모터스 '+b.name+'점',tel:b.phone,addr:b.name})));
-    document.addEventListener('click',e=>{if(e.target.closest('a[href^="tel:"], [data-stat-action="map"]'))e.preventDefault();});
+    store.setLocal('pm-branches',PHONE_BOOKING_BRANCHES.map(b=>({name:'프로모터스 '+b.name+'점',tel:b.phone,addr:b.name,mobile:'01000000000'})));
+    document.addEventListener('click',e=>{if(e.target.closest('a[href^="tel:"],a[href^="sms:"], [data-stat-action="map"]'))e.preventDefault();});
     return renderBranches();
   });
   return page;
@@ -53,6 +53,21 @@ async function customer(page) {
     await page.locator('#view-'+view+'.active').waitFor();
   }
   await page.locator('#branch-2 [data-stat-action="map"]').click();
+  for(const width of widths){
+    await page.setViewportSize({width,height:740});
+    const links=await page.locator('.branch-tel').evaluateAll(items=>items.map(el=>{
+      const [a,b]=[...el.querySelectorAll('a')].map(n=>n.getBoundingClientRect());
+      return b.height>=48 && b.right<=innerWidth+1 && (b.left>=a.right || b.top>=a.bottom) && el.scrollWidth<=el.clientWidth+1;
+    }));
+    assert.deepEqual(links,[true,true,true]);
+  }
+  await page.locator('#branch-1 a[href^="sms:"]').click();
+  const payload=await page.evaluate(()=>store.get('pm-logs',[]).find(e=>e.payload.action==='sms')?.payload);
+  assert.equal(payload.branch,'프로모터스 새솔점');
+  assert.equal(payload.matchType,'2');
+  assert.equal(payload.purchasedKeyword,'paid');
+  assert.equal(payload.searchQuery,'test');
+  assert.ok(!JSON.stringify(payload).includes('01000000000'));
   await page.locator('footer a[href^="tel:"]').first().evaluate(e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true})));
   await page.locator('#branch-0 a[href^="tel:"]').click();
   await page.locator('.btn-reserve').click();
@@ -81,9 +96,11 @@ async function dashboard(page) {
     const row=(type,p)=>({event_type:type,created_at:now,visitor_key:'test',payload:{
       channel:'네이버 검색광고',sessionId:'1',view:'intro',searchQuery:'<img src=x onerror=alert(1)>',...p}});
     const data=[row('booking_complete',{bookingId:'abc',branch:'부천'}),row('phone_call',{branch:'안산',phone:'0318319738'}),
-      row('session_start',{}),row('session_start',{sessionId:'2',channel:'직접 접속'})];
+      row('session_start',{purchasedKeyword:'정비소',adGroup:'grp-a001-01-000000070095914',adId:'nad-a001-01-000000551511330'}),
+      row('session_start',{sessionId:'2',channel:'직접 접속'})];
     store.setLocal('pm-bookings',[{id:'abc',branch:'프로모터스 안산점',status:'취소',createdAt:now}]);
-    supabaseRpc=async name=>name==='pm_activity_read_v2'?data:[];
+    supabaseRpc=async name=>name==='pm_activity_read_v2'?data:
+      [{bid:'abc',audience:'admin',kind:'reservation_received',state:'failed',reason:'key',n:4}];
     loadNaverAdPerformance=async()=>({configured:false});
     showView('adm-activity');
     await renderAdmActivity();
@@ -94,6 +111,14 @@ async function dashboard(page) {
   const card = page.locator('.pm-conversions');
   await card.waitFor();
   assert.equal(await card.locator('img').count(),0);
+  assert.match(await card.innerText(),/API 키 만료/);
+  const filter=card.locator('[data-path-search]');
+  await filter.fill('정비소');
+  assert.match(await card.locator('[data-path-list]').innerText(),/551511330/);
+  await filter.fill('없는키워드');
+  assert.equal(await card.locator('[data-path-list] details').count(),0);
+  await filter.fill('');
+  await card.locator('[data-path-list] summary').first().click();
   assert.match(await card.locator('article').nth(0).innerText(),/취소\s*1건/);
   assert.match(await card.locator('article').nth(1).innerText(),/전화 클릭\s*1회/);
   for (const width of widths) {
