@@ -1,13 +1,13 @@
 import {el,panel,options,button,pill,pct,detail,listRow,grid} from './ui.js';
 import {branches,performance,outcomes} from './report.js';
 
-function exportTable(headers,rows){
+export function exportTable(headers,rows,name='프로모터스_지점별_기록'){
  const csv=[headers,...rows].map(row=>row.map(x=>'"'+String(x).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n');
- const link=el('a');link.download='프로모터스_지점별_기록.csv';
+ const link=el('a');link.download=name+'.csv';
  link.href=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv'}));
  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 }
-function table(headers,rows){
+export function table(headers,rows){
  if(!rows.length)return el('p','해당 조건에 맞는 기록이 없습니다.','soft-empty');
  const t=el('table'),thead=t.createTHead(),head=thead.insertRow(),body=t.createTBody();
  headers.forEach(h=>head.append(el('th',h)));
@@ -84,7 +84,7 @@ export function rankings(r){
   ]);
   filters.replaceChildren(options(labels,label,render));
   target.replaceChildren(table([ads?'광고 번호':'고객이 찾은 말','방문','예약 클릭','전화 클릭','접수','취소','전화·접수 지점'],rows),
-    el('p',ads?'번호 미확인은 광고 번호가 남지 않은 경우입니다.':'전화·접수와 연결되거나 방문이 많았던 주요 검색어만 표시합니다.','small'));
+    el('p',ads?'번호 미확인은 광고 번호가 남지 않은 경우입니다.':'지난 기록과 등록 키워드는 키워드 분석에서 확인하세요.','small'));
  };
  render(labels[0]);box.append(filters,target);return box;
 }

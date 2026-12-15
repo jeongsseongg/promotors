@@ -69,6 +69,12 @@ class CalendarPicker{
     this.dialog.classList.add('calendar-picker');this.dialog.setAttribute('aria-describedby',this.status.id);
     this.dialog.replaceChildren(top,this.quick,body,footer);
   }
+  setBounds(min,max){
+    this.min=min;this.max=max;
+    this.dialog.querySelector('.calendar-heading span').textContent='한국 시간 · '+display(min)+' ~ '+display(max);
+    for(const {b,key} of [...this.presetButtons,...this.quickButtons])b.disabled=!this.available(key);
+    for(const opt of this.more.options)if(opt.value)opt.disabled=!this.available(opt.value);
+  }
   open(){
     this.selection={...this.range()};this.month=monthStart(this.selection.to);this.phase='start';this.pending=false;
     this.focusDate=this.selection.to;this.presetKey=calendarPresets.find(([key])=>JSON.stringify(this.dates(key))===JSON.stringify(this.selection))?.[0];

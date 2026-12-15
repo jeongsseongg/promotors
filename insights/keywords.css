@@ -1,0 +1,17 @@
+#view .keyword-list{scroll-margin-top:80px}
+.keyword-list th:first-child{width:28%}
+.keyword-list table:has(th:nth-child(7)) th:last-child{width:18%}
+.kw-detail p{overflow-wrap:anywhere;word-break:normal;line-height:1.7}
+.kw-detail details{margin-top:12px}
+.kw-detail small{display:block;color:var(--muted)}
+.keyword-list td{vertical-align:top}
+.kw-detail summary{font-size:14px;overflow-wrap:anywhere}
+.kw-pages{display:flex;gap:var(--space);align-items:center;justify-content:center;margin-top:var(--space)}
+#view textarea{display:block;width:100%;min-height:96px;margin:var(--space) 0;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:12px;font:inherit}
+@media(max-width:1000px){
+ #mobile-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+@media(max-width:880px){
+ .kw-detail{max-width:70%}
+ .kw-detail p{text-align:left}
+}
