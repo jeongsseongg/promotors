@@ -10,6 +10,7 @@
   <link rel="preload" as="font" href="/bold.woff2" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="bellore.css">
   <link rel="stylesheet" href="promotors.css">
+  <link rel="stylesheet" href="calendar.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -35,7 +36,9 @@
       <button id="copy" class="date-button">요약 복사</button>
     </div>
     <div class="toolbar">
-      <button id="period" class="date-button"><span id="date-icon"></span><span id="range"></span>⌄</button>
+      <button id="period" class="date-button" aria-haspopup="dialog" aria-controls="period-dialog">
+        <span id="date-icon"></span><span id="range"></span><span class="date-label"></span><span aria-hidden="true">⌄</span>
+      </button>
       <div id="scope"></div>
     </div>
     <div id="view" class="view-stack"></div>
@@ -47,6 +50,7 @@
   <div class="dialog-head"><h2 id="dialog-title"></h2><button aria-label="닫기" id="close" class="icon-button">×</button></div>
   <div id="body"></div>
 </dialog>
+<dialog id="period-dialog" class="info-dialog" aria-labelledby="period-title"></dialog>
 <output hidden id="notice" aria-live="polite"></output>
 </body>
 </html>

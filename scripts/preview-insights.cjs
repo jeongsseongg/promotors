@@ -5,7 +5,8 @@ const path = require('node:path');
 const {brotliCompressSync} = require('node:zlib');
 const dir = path.resolve(__dirname,'../insights');
 const port = 4837;
-const files = new Map(['index.html','bellore.css','promotors.css','app.js','ui.js','report.js','views.js','paths.js','chart.js']
+const files = new Map(['index.html','bellore.css','promotors.css','app.js','ui.js','report.js','views.js','paths.js','chart.js',
+  'calendar.css','calendar-picker.js','calendar-presets.js','calendar-grid.js','date-range.js']
   .map(name=>['/'+name,name]));
 files.set('/','index.html');
 files.set('/summary.json','report.local');

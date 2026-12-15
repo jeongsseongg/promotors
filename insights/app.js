@@ -1,4 +1,6 @@
-import {icon,el,button,options,detail} from './ui.js';
+import {icon,el,options,detail} from './ui.js';
+import {calendar} from './calendar-picker.js';
+import {shiftDay} from './calendar-presets.js';
 import {scopes,report,branches,summary} from './report.js';
 import {views} from './views.js';
 const $=s=>document.querySelector(s);
@@ -13,30 +15,6 @@ const modal=$('dialog');
 function open(title,...items){
  $('#dialog-title').textContent=title;
  $('#body').replaceChildren(...items);modal.showModal();
-}
-function period(r,apply){
- const form=el('form'),start=el('input'),end=el('input');
- const max=r.source.days.length-1;
- for(const field of [start,end]){
-  field.type='date';field.min=r.date(0);field.max=r.date(max);field.required=true;
-  const label=el('label',field===start?'시작일':'종료일');label.append(field);form.append(label);
- }
- start.value=r.date(r.first);end.value=r.date(r.last);
- const reset=()=>end.setCustomValidity('');
- start.oninput=end.oninput=reset;
- const shortcuts=el('div',undefined,'chips');
- for(const n of [1,7,14,30])shortcuts.append(button(n===1?'마지막 날':'최근 '+n+'일',()=>{
-   reset();start.value=r.date(Math.max(0,max-n+1));end.value=r.date(max);
- }));
- const submit=el('button','적용하기','primary');
- form.append(submit);
- form.onsubmit=e=>{
-  e.preventDefault();
-  if(start.value>end.value){end.setCustomValidity('시작일 이후로 선택해 주세요.');end.reportValidity();return;}
-  const index=f=>(Date.parse(f.value)-Date.parse(r.date(0)))/86400000;
-  modal.close();apply(index(start),index(end));
- };
- open('기간 선택',el('p',r.date(0)+' ~ '+r.date(max)+' 사이에서 선택하세요.','small'),shortcuts,form);
 }
 function help(){
  open('통계를 읽는 방법',el('p','한국 시간으로 집계한 지난 방문 기록입니다. 화면에서 날짜를 바꿔도 운영 사이트는 바뀌지 않습니다.'),
@@ -55,6 +33,13 @@ function init(data){
  }
  $('#date-icon').append(icon('calendar'));$('#help').append(icon('info'));$('#help').onclick=help;
  $('#close').onclick=()=>modal.close();
+ const index=date=>(Date.parse(date)-Date.parse(data.start))/86400000;
+ const picker=calendar({
+  dialog:$('#period-dialog'),min:data.start,max:shiftDay(data.start,data.days.length-1),
+  range:()=>({from:shiftDay(data.start,first),to:shiftDay(data.start,last)}),
+  onSelect:({from,to})=>{first=index(from);last=index(to);render()}
+ });
+ $('#period').onclick=()=>picker.open();
  function render(){
   let [key,branch]=location.hash.slice(1).split('/');
   branch=branches.find(b=>encodeURIComponent(b)===branch);
@@ -63,9 +48,9 @@ function init(data){
   const r=report(data,first,last,ads?scopes[0]:scope);
   document.querySelectorAll('.nav-item').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+key?'page':'false'));
   $('h1').textContent=$('#crumb').textContent=nav[key][0];$('#subtitle').textContent=nav[key][3];
-  $('#range').textContent=r.range;
+  $('#range').textContent=first===last?r.date(first):r.date(first)+' ~ '+r.date(last);
+  $('#period .date-label').textContent=first===last?'하루':'기간';
   $('#scope').replaceChildren(ads?el('strong',scopes[0],'small'):options(scopes,scope,s=>{scope=s;render()}));
-  $('#period').onclick=()=>period(r,(a,b)=>{first=a;last=b;render()});
   $('#copy').onclick=async()=>{
     try{
      await navigator.clipboard.writeText(summary(r));
