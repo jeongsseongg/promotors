@@ -28,10 +28,10 @@ async function fixture(browser, errors) {
   await page.route('https://wcs.naver.net/wcslog.js',r=>r.fulfill({
     contentType:'text/javascript',body:'window.sent=[];window.wcs={inflow:d=>sent.push(d),trans:x=>sent.push(x)};window.wcs_do=()=>sent.push("PV");'
   }));
-  await page.goto(host+'/?n_media=1&n_query=test');
+  await page.goto(host+'/?n_media=1&n_query=test&n_keyword=paid&n_match=2&n_keyword_id=nkw-a001-01-00000055555555');
   await page.evaluate(()=>{
-    store.setLocal('pm-branches',PHONE_BOOKING_BRANCHES.map(b=>({name:'프로모터스 '+b.name+'점',tel:b.phone,addr:b.name})));
-    document.addEventListener('click',e=>{if(e.target.closest('a[href^="tel:"], [data-stat-action="map"]'))e.preventDefault();});
+    store.setLocal('pm-branches',PHONE_BOOKING_BRANCHES.map(b=>({name:'프로모터스 '+b.name+'점',tel:b.phone,addr:b.name,mobile:'01000000000'})));
+    document.addEventListener('click',e=>{if(e.target.closest('a[href^="tel:"],a[href^="sms:"], [data-stat-action="map"]'))e.preventDefault();});
     return renderBranches();
   });
   return page;
@@ -53,6 +53,21 @@ async function customer(page) {
     await page.locator('#view-'+view+'.active').waitFor();
   }
   await page.locator('#branch-2 [data-stat-action="map"]').click();
+  for(const width of widths){
+    await page.setViewportSize({width,height:740});
+    const links=await page.locator('.branch-tel').evaluateAll(items=>items.map(el=>{
+      const [a,b]=[...el.querySelectorAll('a')].map(n=>n.getBoundingClientRect());
+      return b.height>=48 && b.right<=innerWidth+1 && (b.left>=a.right || b.top>=a.bottom) && el.scrollWidth<=el.clientWidth+1;
+    }));
+    assert.deepEqual(links,[true,true,true]);
+  }
+  await page.locator('#branch-1 a[href^="sms:"]').click();
+  const payload=await page.evaluate(()=>store.get('pm-logs',[]).find(e=>e.payload.action==='sms')?.payload);
+  assert.equal(payload.branch,'프로모터스 새솔점');
+  assert.equal(payload.matchType,'2');
+  assert.equal(payload.purchasedKeyword,'paid');
+  assert.equal(payload.searchQuery,'test');
+  assert.ok(!JSON.stringify(payload).includes('01000000000'));
   await page.locator('footer a[href^="tel:"]').first().evaluate(e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true})));
   await page.locator('#branch-0 a[href^="tel:"]').click();
   await page.locator('.btn-reserve').click();

@@ -17,6 +17,30 @@ const logs=[
 ];
 const visits=sessionsFor(logs,[{id:'x',branch:'안산',status:'취소'}]);
 const messages=[{bid:'x',audience:'admin',state:'failed',n:4,reason:'key',kind:'reservation_received'}];
+test('광고 계정 조회는 개발자 확인 후 그룹과 동일 소재의 제목만 매칭한다',async()=>{
+  const {onRequest}=await import('../functions/api/naver-ads.js');
+  const original=global.fetch;
+  const json=body=>new Response(JSON.stringify(body));
+  global.fetch=async url=>{
+    const u=new URL(url);
+    if(u.pathname.endsWith('pm_activity_read_v2'))return json([]);
+    if(u.pathname==='/ncc/campaigns')return json([{nccCampaignId:'cmp-1',name:'캠페인'}]);
+    if(u.pathname==='/ncc/adgroups')return json([{nccCampaignId:'cmp-1',nccAdgroupId:entry.adGroup,name:'수입차'}]);
+    if(u.pathname==='/ncc/ads'&&u.searchParams.get('nccAdgroupId')===entry.adGroup)
+      return json([{nccAdId:entry.adId,ad:{headline:'정비 예약'},private:'비공개'}]);
+    return json([]);
+  };
+  try{
+    const url='https://www.promotors.kr/api/naver-ads?directory=1';
+    const env={NAVER_SEARCHADS_API_KEY:'fixture',NAVER_SEARCHADS_SECRET_KEY:'fixture',NAVER_SEARCHADS_CUSTOMER_ID:'fixture'};
+    assert.equal((await onRequest({env,request:new Request(url)})).status,401);
+    const response=await onRequest({env,request:new Request(url,{headers:{Authorization:'Bearer fixture'}})});
+    const directory=await response.json();
+    const r=paths(visits,'새솔',true,directory)[0];
+    assert.deepEqual([r.campaign,r.group,r.title],['캠페인','수입차','정비 예약']);
+    assert.ok(!JSON.stringify(directory).includes('비공개'));
+  } finally {global.fetch=original;}
+});
 test('광고 검색어와 등록 키워드, 지점, 중복 클릭, 예약 원본과 메시지를 분리한다',()=>{
   const allPaths=paths(visits,'',true,{messages});
   const rows=allPaths.filter(r=>r.calls||r.sms||r.bookings);
