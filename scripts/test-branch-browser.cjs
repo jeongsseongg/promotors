@@ -81,9 +81,11 @@ async function dashboard(page) {
     const row=(type,p)=>({event_type:type,created_at:now,visitor_key:'test',payload:{
       channel:'네이버 검색광고',sessionId:'1',view:'intro',searchQuery:'<img src=x onerror=alert(1)>',...p}});
     const data=[row('booking_complete',{bookingId:'abc',branch:'부천'}),row('phone_call',{branch:'안산',phone:'0318319738'}),
-      row('session_start',{}),row('session_start',{sessionId:'2',channel:'직접 접속'})];
+      row('session_start',{purchasedKeyword:'정비소',adGroup:'grp-a001-01-000000070095914',adId:'nad-a001-01-000000551511330'}),
+      row('session_start',{sessionId:'2',channel:'직접 접속'})];
     store.setLocal('pm-bookings',[{id:'abc',branch:'프로모터스 안산점',status:'취소',createdAt:now}]);
-    supabaseRpc=async name=>name==='pm_activity_read_v2'?data:[];
+    supabaseRpc=async name=>name==='pm_activity_read_v2'?data:
+      [{bid:'abc',audience:'admin',kind:'reservation_received',state:'failed',reason:'key',n:4}];
     loadNaverAdPerformance=async()=>({configured:false});
     showView('adm-activity');
     await renderAdmActivity();
@@ -94,6 +96,14 @@ async function dashboard(page) {
   const card = page.locator('.pm-conversions');
   await card.waitFor();
   assert.equal(await card.locator('img').count(),0);
+  assert.match(await card.innerText(),/API 키 만료/);
+  const filter=card.locator('[data-path-search]');
+  await filter.fill('정비소');
+  assert.match(await card.locator('[data-path-list]').innerText(),/551511330/);
+  await filter.fill('없는키워드');
+  assert.equal(await card.locator('[data-path-list] details').count(),0);
+  await filter.fill('');
+  await card.locator('[data-path-list] summary').first().click();
   assert.match(await card.locator('article').nth(0).innerText(),/취소\s*1건/);
   assert.match(await card.locator('article').nth(1).innerText(),/전화 클릭\s*1회/);
   for (const width of widths) {
