@@ -1287,7 +1287,7 @@ function activityAcquisitionContext(referrerValue = document.referrer || '', url
   const naverMedia = params.get('n_media') || '';
   const naverQuery = params.get('n_query') || referrerParams.get('query') || '';
   const naverKeyword = params.get('n_keyword') || '';
-  const campaign = params.get('utm_campaign') || params.get('n_campaign') || params.get('n_campaign_type') || '';
+  const campaign = params.get('utm_campaign') || params.get('n_campaign') || '';
   const content = params.get('utm_content') || '';
   const searchQuery = naverQuery || params.get('query') || params.get('q') || referrerParams.get('q') || '';
   const purchasedKeyword = naverKeyword || params.get('utm_term') || '';
@@ -1295,12 +1295,17 @@ function activityAcquisitionContext(referrerValue = document.referrer || '', url
   const clickId = params.get('gclid') || params.get('wbraid') || params.get('gbraid') || params.get('fbclid') || params.get('n_click_id') || '';
   const adGroup = params.get('n_ad_group') || params.get('utm_adgroup') || '';
   const adId = params.get('n_ad') || params.get('utm_ad') || '';
+  const keywordId = params.get('n_keyword_id') || '';
+  const matchType = params.get('n_match') || '';
+  const campaignType = params.get('n_campaign_type') || '';
+  const groupType = params.get('n_ad_group_type') || '';
   const rank = params.get('n_rank') || '';
   const referrer = String(referrerValue || '').toLowerCase();
   const combined = `${source} ${medium} ${naverMedia} ${referrer}`;
-  const paid = !!(params.get('n_ad_group') || params.get('n_ad') || campaign || clickId || naverMedia || naverKeyword || /cpc|ppc|paid|display/.test(medium));
+  const naverAd = !!(params.get('n_ad_group') || params.get('n_ad') || naverMedia || naverKeyword || keywordId || campaignType);
+  const paid = !!(naverAd || campaign || clickId || /cpc|ppc|paid|display/.test(medium));
   let channel = '직접 접속';
-  if (paid && (naverMedia || params.has('n_ad_group') || params.has('n_ad') || combined.includes('naver'))) channel = '네이버 검색광고';
+  if (paid && (naverAd || combined.includes('naver'))) channel = '네이버 검색광고';
   else if (paid && combined.includes('google')) channel = '구글 검색광고';
   else if (paid && (combined.includes('instagram') || combined.includes('facebook') || source === 'ig')) channel = '메타 광고';
   else if (paid) channel = '기타 광고';
@@ -1321,9 +1326,10 @@ function activityAcquisitionContext(referrerValue = document.referrer || '', url
     medium: medium || (paid ? 'cpc' : ''),
     campaign,
     content,
-    keyword,
-    searchQuery,
-    purchasedKeyword,
+    keyword: PMConversions.clean(keyword),
+    searchQuery: PMConversions.clean(searchQuery),
+    purchasedKeyword: PMConversions.clean(purchasedKeyword),
+    keywordId, matchType, campaignType, groupType, media:naverMedia,
     adGroup,
     adId,
     clickId,
@@ -1341,14 +1347,33 @@ function activityPhonePayload(element, href) {
     phone
   };
 }
+function contactPosition(element) {
+  if (element.closest('footer')) return '페이지 하단';
+  if (element.closest('.phone-branch-list')) return '전화예약 선택창';
+  if (element.closest('.branch-photo-actions')) return '지점 사진';
+  if (element.closest('.branch-large')) return '오시는 길';
+  return activityViewName(document.body.dataset.view);
+}
+
+function trackContactCopy(event) {
+  if (isAdmin || !event.isTrusted) return;
+  const selected = window.getSelection();
+  const node = selected?.anchorNode;
+  const tel = (node?.parentElement || node)?.closest?.('a[href^="tel:"]');
+  if (!tel || selected.toString().replace(/\D/g,'') !== tel.getAttribute('href').replace(/\D/g,'')) return;
+  const {branch}=activityPhonePayload(tel,tel.getAttribute('href'));
+  logEvent('contact_copy',{branch,placement:contactPosition(tel)});
+}
+
 function initActivityTracking() {
+  document.addEventListener('copy',trackContactCopy);
   if (!isAdmin) window.PMNaver?.init();
   const previousSessionId = sessionStorage.getItem('pm-activity-session') || '';
   const lastSeen = Number(sessionStorage.getItem('pm-activity-last-seen') || 0);
   const acquisition = activityAcquisitionContext();
   let previous = {};
   try { previous = JSON.parse(sessionStorage.getItem('pm-activity-acquisition') || '{}') || {}; } catch {}
-  const newAd = acquisition.paid && ['channel','adGroup','adId','campaign','clickId','searchQuery']
+  const newAd = acquisition.paid && ['channel','adGroup','adId','campaign','clickId','searchQuery','purchasedKeyword','keywordId','matchType','media']
     .some(key=>(acquisition[key] || '') !== (previous[key] || ''));
   const sessionActive = !newAd && !!previousSessionId && Date.now() - lastSeen < 30 * 60 * 1000;
   const sessionId = sessionActive
@@ -1371,8 +1396,11 @@ function initActivityTracking() {
     const href = element.getAttribute('href') || '';
     const phone = /^tel:/i.test(href) ? activityPhonePayload(element, href) : null;
     const branch = phone?.branch || element.closest('[data-stat-branch]')?.dataset.statBranch || '';
-    const action = phone ? 'phone' : element.dataset.statAction || 'click';
-    if (phone) logEvent('phone_call', {branch}, {keepalive:true});
+    const placement = contactPosition(element);
+    const action = phone ? 'phone' : /^sms(?:to)?:/i.test(href) ? 'sms'
+      : /^mailto:/i.test(href) ? 'email' : /^https:\/\/(?:pf\.kakao\.com|talk\.naver\.com)\//i.test(href) ? 'chat'
+      : element.dataset.statAction || 'click';
+    if (phone) logEvent('phone_call', {branch,placement}, {keepalive:true});
     if (!isAdmin && event.isTrusted && (phone || action==='map')) window.PMNaver?.action(action, branch);
     const formControl = element.matches('input, textarea, select');
     const privateArea = element.closest('#modal-card, .modal-card, [data-private]') && !element.dataset.statBranch;
@@ -1382,8 +1410,8 @@ function initActivityTracking() {
       : element.dataset.trackClick === 'branch' ? '지점 정보 보기'
       : formControl || privateArea ? (element.id || element.type || '입력란') : activityElementLabel(element);
     logEvent('element_click', {
-      branch, action,
-      label: phone ? '전화 연결' : action === 'map' ? '지도 열기' : PMConversions.clean(label),
+      branch, action, placement,
+      label: phone ? '전화 연결' : action === 'sms' ? '문자 문의' : action === 'map' ? '지도 열기' : PMConversions.clean(label),
       target: phone ? 'tel:' : element.dataset?.view || element.dataset?.mtab || element.tagName.toLowerCase()
     }, {keepalive:true});
   }, true);
@@ -2668,6 +2696,7 @@ function openCustomerCenterModal(customer = member) {
       const all = store.get('pm-messages', []);
       if (!all.some(item => item.id === message.id)) store.setLocal('pm-messages', [...all, message]);
       pendingMessage = undefined;
+      if (!isAdmin) logEvent('inquiry_sent', {context:'customer_chat'});
       if (textarea.isConnected && textarea.value.trim() === text) textarea.value = '';
       if (textarea.isConnected) { updateChatList(true); textarea.focus(); }
     } catch (error) {
@@ -2873,6 +2902,15 @@ async function renderBranches() {
     addrLink.rel = 'noopener';
     addrLink.textContent = b.addr;
     addr.append(addrLink);
+    const mobileDigits = String(b.mobile || '').replace(/\D/g,'');
+    if (/^010\d{8}$/.test(mobileDigits)) {
+      const sms = document.createElement('a');
+      sms.className='pm-branch-sms';
+      sms.href='sms:'+mobileDigits;
+      sms.textContent='문자 문의';
+      sms.setAttribute('aria-label',b.name+' 문자 문의');
+      tel.append(sms);
+    }
     card.append(h3, tel, addr);
 
     card.addEventListener('click', e => {
@@ -4339,6 +4377,9 @@ function renderSlots(branchBookings, occupiedSlots = new Set()) {
     }
     slots.append(el);
   });
+  if (!slots.querySelector('.slot:not(:disabled):not(.mine)') && branchHoursReady) {
+    logEvent('no_slots',{branch:cal.branch});
+  }
 
 }
 
@@ -4631,6 +4672,10 @@ function bindBookingSubmission(readSelection, review = null) {
       if (!selectionCurrent()) return;
       submit.disabled = false;
       const code = String(error?.message || '');
+      const reason = code.includes('BOOKING_SLOT_TAKEN') ? 'slot' : code.includes('ACTIVE_BOOKING_EXISTS') ? 'duplicate'
+        : /BOOKING_TIME_PASSED|BOOKING_INVALID_DATE/.test(code) ? 'expired'
+        : /BOOKING_LUNCH_TIME|BOOKING_BUSINESS_CLOSED/.test(code) ? 'closed' : 'other';
+      if (typeof logEvent === 'function') logEvent('booking_failure',{branch:cal.branch,reason});
       if (/BOOKING_TIME_PASSED|BOOKING_INVALID_DATE/.test(code)) {
         cal.selDate = null;
         cal.selTime = null;
@@ -7871,6 +7916,8 @@ function activityDuration(seconds) {
   return `${minutes}분 ${value % 60}초`;
 }
 function activityLabel(type) {
+  const details={inquiry_sent:'사이트 문의 전송',booking_failure:'예약 접수 오류',contact_copy:'전화번호 복사',no_slots:'선택 가능한 시간 없음'};
+  if (Object.hasOwn(details,type)) return details[type];
   if (type === 'booking_slot') return '예약 시간 선택';
   if (type === 'booking_review') return '예약 내용 확인';
   return ({ session_start:'방문 시작', view_open:'페이지 이동', view_dwell:'페이지 체류', page_exit:'사이트 이탈', page_return:'사이트 복귀', element_click:'요소 클릭', reservation_click:'예약 클릭', reservation_hesitation:'예약 고민 신호', phone_booking_open:'전화예약 열기', phone_call:'전화 연결 시도', login_click:'로그인 클릭', login_complete:'로그인 완료', signup_click:'회원가입 클릭', signup_complete:'회원가입 완료', guest_booking_click:'비회원 예약', branch_select:'지점 선택', booking_complete:'예약 제출 완료', booking_cancel:'예약 취소', coupon_used:'쿠폰 사용', event_enter:'이벤트 응모' })[type] || '기타 활동';
@@ -7991,9 +8038,25 @@ function activityDonut(entries) {
   });
   return `conic-gradient(${stops.join(',')})`;
 }
+function activityEntryFields(item) {
+  if (item.event_type!=='session_start' || !item.page_url || item.payload?.channel!=='네이버 검색광고') return {};
+  try {
+    const url=new URL(item.page_url);
+    if(url.hostname!=='www.promotors.kr')return {};
+    const read=k=>(url.searchParams.get(k)||'').slice(0,80);
+    return {media:read('n_media'),matchType:read('n_match'),keywordId:read('n_keyword_id'),
+      groupType:read('n_ad_group_type'),campaignType:read('n_campaign_type')};
+  } catch {return {};}
+}
+
+let activityDirectoryCache;
 async function loadNaverAdPerformance(from, to) {
   try {
-    const response = await fetch(`/api/naver-ads?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {
+    const directory = activitySection==='conversions' ? '&directory=1' : '';
+    const session = authToken;
+    if (directory && activityDirectoryCache?.session===session && activityDirectoryCache.from===from &&
+        activityDirectoryCache.to===to && Date.now()<activityDirectoryCache.expires) return activityDirectoryCache.data;
+    const response = await fetch(`/api/naver-ads?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${directory}`, {
       headers: { Authorization: `Bearer ${authToken}` },
       cache: 'no-store'
     });
@@ -8002,6 +8065,9 @@ async function loadNaverAdPerformance(from, to) {
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) return { configured:!!data.configured, message:data.message || '네이버 광고 데이터를 잠시 불러오지 못했습니다.' };
+    if (directory && session===authToken && data.groups?.length) {
+      activityDirectoryCache={session,from,to,data,expires:Date.now()+60000};
+    }
     return data;
   } catch {
     return { configured:false, message:'네이버 광고 연결 정보를 등록하면 광고비와 클릭 성과가 표시됩니다.' };
@@ -8023,10 +8089,13 @@ async function renderAdmActivity() {
     const previousStart = new Date(rangeStart.getTime() - rangeMs);
     const serverFloor = new Date(Date.now() - 90 * 86400000);
     const historyStart = previousStart > serverFloor ? previousStart : serverFloor;
-    const [logs, naverAds] = await Promise.all([
+    const [logs, naverAds, messages] = await Promise.all([
       PMConversions.readPeriod((p_from,p_to,p_limit) =>
         supabaseRpc('pm_activity_read_v2',{p_token:token,p_from,p_to,p_limit}), historyStart, endExclusive),
-      loadNaverAdPerformance(activityDateRange.from, activityDateRange.to)
+      loadNaverAdPerformance(activityDateRange.from, activityDateRange.to),
+      activitySection === 'conversions' ? supabaseRpc('pm_conversion_messages_v1',{
+        p_token:token,p_from:rangeStart.toISOString(),p_to:endExclusive.toISOString()
+      }).catch(()=>null) : null
     ]);
     if (request !== activityRequest || token !== authToken || !isDeveloper()) return;
     const byPhone = new Map(PHONE_BOOKING_BRANCHES.map(b=>[b.phone.replace(/\D/g,''), b.name]));
@@ -8527,7 +8596,12 @@ async function renderAdmActivity() {
       </section>
       <div class="activity-clean-view">${activitySection === 'dashboard' ? dashboardPanel : activitySection === 'acquisition' ? acquisitionPanel : activitySection === 'logs' ? logsPanel : ''}</div>`;
     if (activitySection === 'conversions') {
-      PMConversionPanel.mount(body.querySelector('.activity-clean-view'), items, getBookings(), activitySelectedBranch, esc);
+      const runsById=new Map(getServiceRuns().filter(r=>r.bookingKey).map(r=>[String(r.bookingKey),isRunCompleted(r)?'completed':'started']));
+      const detailItems=items.map(item=>({...item,payload:{...activityEntryFields(item),...item.payload,
+        statDay:activityDateValue(new Date(item.created_at))}}));
+      PMConversionPanel.mount(body.querySelector('.activity-clean-view'), detailItems, getBookings(), activitySelectedBranch, esc, {
+        groups:naverAds?.groups,ads:naverAds?.ads,runs:runsById,messages:Array.isArray(messages)?messages:null
+      });
     }
     body.querySelectorAll('[data-activity-section]').forEach(button => button.addEventListener('click', () => {
       activitySection = button.dataset.activitySection || 'dashboard';

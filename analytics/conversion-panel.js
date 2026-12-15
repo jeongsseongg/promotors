@@ -27,7 +27,7 @@
       : '<p>선택한 조건에서 확인된 기록이 없습니다.</p>'}</section>`;
   }
 
-  function mount(root,logs,bookings,selected,esc) {
+  function mount(root,logs,bookings,selected,esc,context={}) {
     const visits = sessionsFor(logs,bookings);
     const key = branchKey(selected);
     function draw() {
@@ -44,12 +44,14 @@
           <p>사이트 방문 기록 기준입니다. 전화 클릭은 통화 연결 여부를 알 수 없습니다.
           예약은 접수 기록과 예약 번호가 일치한 건만 현재 상태로 표시합니다. ${missing}</p></section>
         <div class="pm-branch-cards">${cards.join('')}</div>
+        <section class="settings-card pm-paths"></section>
         <section class="settings-card"><h3>예약 단계별 방문</h3>
           ${figures([['예약 클릭',c.interest,'회'],['지점 선택',c.picks,'회'],['시간 선택',c.times,'회'],['내용 확인',c.reviews,'회']])}
           <p>단계마다 한 방문을 한 번 셉니다. 여러 지점을 이용한 방문은 각 지점에 포함되며 지점 미확인 활동은 전체에서 확인할 수 있습니다.
           지점·시간 선택과 내용 확인, 지도 클릭은 추적 추가 이후부터 집계됩니다.</p></section>
         ${list('유입 경로',c.channels,esc)}${list('유입 검색어',c.queries,esc)}
         ${list('사이트에서 누른 항목',c.targets,esc,true)}</div>`;
+      window.PMAdPaths.mount(root.querySelector('.pm-paths'),visits,key,paid,context,esc);
       root.querySelectorAll('[data-paid]').forEach(button=>button.onclick=()=>{
         paid=button.dataset.paid==='1';
         draw();

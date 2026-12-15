@@ -99,6 +99,30 @@ function statRecord(response, campaignId) {
   return response.find(item => String(item?.id || '') === String(campaignId)) || response[0] || {};
 }
 
+// ID와 이름만 반환한다. 소재 조회 실패 시에도 집계와 ID 기반 연결은 유지한다.
+async function adDirectory(env, campaigns) {
+  const source = await naverRequest(env, '/ncc/adgroups');
+  if (!Array.isArray(source)) return {};
+  const campaignNames = new Map(campaigns.map(c=>[c.nccCampaignId,c.name]));
+  const groups = source.filter(g=>g.nccAdgroupId).map(g=>({
+    id:g.nccAdgroupId, name:g.name, campaign:campaignNames.get(g.nccCampaignId) || ''
+  }));
+  const ads = [];
+  const limit = Math.min(groups.length,Math.max(0,40-campaigns.length));
+  for(let i=0;i<limit;i+=3) {
+    await Promise.all(groups.slice(i,Math.min(i+3,limit)).map(async g=>{
+      const rows=await naverRequest(env,'/ncc/ads',{nccAdgroupId:g.id}).catch(()=>null);
+      if (!Array.isArray(rows)) return;
+      for (const row of rows) {
+        if (!row.nccAdId || (row.nccAdgroupId && row.nccAdgroupId!==g.id)) continue;
+        const title=row.ad?.headline || row.ad?.title || row.name;
+        if (typeof title==='string') ads.push({id:row.nccAdId,groupId:g.id,title:title.slice(0,80)});
+      }
+    }));
+  }
+  return {groups,ads};
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   if (request.method === 'OPTIONS') return new Response(null, { headers: responseHeaders(request) });
@@ -130,6 +154,7 @@ export async function onRequest(context) {
   try {
     const campaignResponse = await naverRequest(env, '/ncc/campaigns');
     const campaigns = Array.isArray(campaignResponse) ? campaignResponse : [];
+    const directory = url.searchParams.get('directory')==='1' ? adDirectory(env,campaigns).catch(()=>({})) : {};
     const rows = await Promise.all(campaigns.map(async campaign => {
       const campaignId = campaign.nccCampaignId || campaign.id;
       if (!campaignId) return null;
@@ -181,6 +206,7 @@ export async function onRequest(context) {
       period: { from, to },
       totals,
       campaigns: cleanRows,
+      ...await directory,
       fetchedAt: new Date().toISOString()
     });
   } catch (error) {
