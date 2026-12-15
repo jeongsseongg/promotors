@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { summarize } = require('../analytics/branch-conversions.js');
+const { summarize, readPeriod, clean } = require('../analytics/branch-conversions.js');
 
 function event(sessionId, event_type, branch, extra = {}) {
   return {event_type, visitor_key:'same', payload:{sessionId,branch,...extra}};
@@ -40,4 +40,16 @@ test('실제 취소와 완료, 원본 미확인 및 중복 접수를 구분한�
   assert.equal(all.unmatched,1);
   assert.equal(all.completed,1);
   assert.equal(all.clicks,1);
+});
+
+test('조회 한도에 도달하면 앞뒤 구간을 손실 없이 나눠 읽는다',async()=>{
+  const from = new Date('2026-12-01T00:00:00+09:00');
+  const rows = Array.from({length:10005},(_,i)=>+from+i);
+  const result = await readPeriod(async (a,b,limit)=>rows.filter(t=>t>=Date.parse(a) && t<Date.parse(b))
+    .reverse().slice(0,limit),from,new Date(+from+10006));
+  assert.deepEqual(result,rows.reverse());
+});
+
+test('차량번호, 이메일, 연락처는 클릭명이나 검색어에 표시하지 않는다',()=>{
+  assert.equal(clean('123가4567 a@example.com 010-0000-0000'),'[차량] [이메일] [번호]');
 });
