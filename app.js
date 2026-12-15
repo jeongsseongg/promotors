@@ -1298,9 +1298,9 @@ function activityAcquisitionContext(referrerValue = document.referrer || '', url
   const rank = params.get('n_rank') || '';
   const referrer = String(referrerValue || '').toLowerCase();
   const combined = `${source} ${medium} ${naverMedia} ${referrer}`;
-  const paid = !!(campaign || clickId || naverMedia || naverKeyword || /cpc|ppc|paid|display/.test(medium));
+  const paid = !!(params.get('n_ad_group') || params.get('n_ad') || campaign || clickId || naverMedia || naverKeyword || /cpc|ppc|paid|display/.test(medium));
   let channel = '직접 접속';
-  if (paid && (naverMedia || combined.includes('naver'))) channel = '네이버 검색광고';
+  if (paid && (naverMedia || params.has('n_ad_group') || params.has('n_ad') || combined.includes('naver'))) channel = '네이버 검색광고';
   else if (paid && combined.includes('google')) channel = '구글 검색광고';
   else if (paid && (combined.includes('instagram') || combined.includes('facebook') || source === 'ig')) channel = '메타 광고';
   else if (paid) channel = '기타 광고';
@@ -1334,23 +1334,27 @@ function activityAcquisitionContext(referrerValue = document.referrer || '', url
 }
 function activityPhonePayload(element, href) {
   const rawPhone = element.dataset?.phone || String(href || '').replace(/^tel:/i, '');
-  const phone = decodeURIComponent(rawPhone).replace(/[^\d+]/g, '');
+  const phone = rawPhone.replace(/[^\d]/g, '');
+  const matched = PHONE_BOOKING_BRANCHES.find(b=>b.phone.replace(/\D/g,'')===phone);
   return {
-    branch: element.dataset?.phoneBranch || element.closest('[data-phone-branch]')?.dataset?.phoneBranch || '지점 미확인',
+    branch: matched?.name || element.dataset?.phoneBranch || element.closest('[data-phone-branch]')?.dataset?.phoneBranch || '지점 미확인',
     phone
   };
 }
 function initActivityTracking() {
+  if (!isAdmin) window.PMNaver?.init();
   const previousSessionId = sessionStorage.getItem('pm-activity-session') || '';
   const lastSeen = Number(sessionStorage.getItem('pm-activity-last-seen') || 0);
-  const sessionActive = !!previousSessionId && Date.now() - lastSeen < 30 * 60 * 1000;
+  const acquisition = activityAcquisitionContext();
+  let previous = {};
+  try { previous = JSON.parse(sessionStorage.getItem('pm-activity-acquisition') || '{}') || {}; } catch {}
+  const newAd = acquisition.paid && ['channel','adGroup','adId','campaign','clickId','searchQuery']
+    .some(key=>(acquisition[key] || '') !== (previous[key] || ''));
+  const sessionActive = !newAd && !!previousSessionId && Date.now() - lastSeen < 30 * 60 * 1000;
   const sessionId = sessionActive
     ? previousSessionId
     : globalThis.crypto?.randomUUID?.() || `session-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  let acquisition = activityAcquisitionContext();
-  if (sessionActive) {
-    try { acquisition = JSON.parse(sessionStorage.getItem('pm-activity-acquisition') || '{}'); } catch {}
-  }
+  if (sessionActive && previous.channel) Object.assign(acquisition,previous);
   sessionStorage.setItem('pm-activity-session', sessionId);
   sessionStorage.setItem('pm-activity-acquisition', JSON.stringify(acquisition));
   sessionStorage.setItem('pm-activity-last-seen', String(Date.now()));
@@ -1362,14 +1366,26 @@ function initActivityTracking() {
     });
   }
   document.addEventListener('click', event => {
-    const element = event.target.closest('button, a, [role="button"], input[type="submit"]');
+    const element = event.target.closest('button, a, [role="button"], [role="tab"], [role="link"], .post-card, .image-track img, summary, select, input, textarea, [data-track-click]');
     if (!element) return;
     const href = element.getAttribute('href') || '';
-    if (/^tel:/i.test(href)) logEvent('phone_call', activityPhonePayload(element, href));
+    const phone = /^tel:/i.test(href) ? activityPhonePayload(element, href) : null;
+    const branch = phone?.branch || element.closest('[data-stat-branch]')?.dataset.statBranch || '';
+    const action = phone ? 'phone' : element.dataset.statAction || 'click';
+    if (phone) logEvent('phone_call', {branch}, {keepalive:true});
+    if (!isAdmin && event.isTrusted && (phone || action==='map')) window.PMNaver?.action(action, branch);
+    const formControl = element.matches('input, textarea, select');
+    const privateArea = element.closest('#modal-card, .modal-card, [data-private]') && !element.dataset.statBranch;
+    const label = element.matches('.cal-day') ? '예약 날짜 선택' : element.matches('.slot') ? '예약 시간 선택'
+      : element.matches('.post-card') ? element.querySelector('h3')?.textContent || '게시물'
+      : element.matches('.image-track img') ? '사진 보기'
+      : element.dataset.trackClick === 'branch' ? '지점 정보 보기'
+      : formControl || privateArea ? (element.id || element.type || '입력란') : activityElementLabel(element);
     logEvent('element_click', {
-      label: activityElementLabel(element),
-      target: element.id || element.dataset?.view || element.dataset?.mtab || href.slice(0, 120) || element.tagName.toLowerCase()
-    });
+      branch, action,
+      label: phone ? '전화 연결' : action === 'map' ? '지도 열기' : PMConversions.clean(label),
+      target: phone ? 'tel:' : element.dataset?.view || element.dataset?.mtab || element.tagName.toLowerCase()
+    }, {keepalive:true});
   }, true);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && !activityPageExited) {
@@ -1534,6 +1550,7 @@ const modalCard = $('#modal-card');
 let modalBackHandler = null;
 
 function openModal(html, wide, full, backHandler = null) {
+  delete modalCard.dataset.statBranch;
   modalBackHandler = backHandler;
   modalCard.classList.remove('mypage-card', 'mobile-full', 'brand-mypage');
   modalCard.scrollTop = 0;
@@ -2829,6 +2846,8 @@ async function renderBranches() {
     const card = document.createElement('article');
     card.className = 'branch branch-large' + (i === selectedBranchIndex ? ' focus' : '');
     card.id = 'branch-' + i;
+    card.dataset.statBranch = b.name;
+    card.dataset.trackClick = 'branch';
     const branchImageKeys = b.imageKeys?.length ? b.imageKeys : (b.imageKey ? [b.imageKey] : []);
     const media = await createImageCarousel(branchImageKeys, b.name, 'branch-large-media', b);
     if (renderVersion !== branchRenderVersion) return;
@@ -2850,6 +2869,7 @@ async function renderBranches() {
     const addrLink = document.createElement('a');
     addrLink.href = normalizeUrl(b.map) || `https://map.naver.com/p/search/${encodeURIComponent(b.addr || b.name)}`;
     addrLink.target = '_blank';
+    addrLink.dataset.statAction = 'map';
     addrLink.rel = 'noopener';
     addrLink.textContent = b.addr;
     addr.append(addrLink);
@@ -2875,6 +2895,7 @@ async function renderBranches() {
   branches.forEach((b, i) => {
     const btn = document.createElement('button');
     btn.dataset.view = 'location'; btn.dataset.branch = i;
+    btn.dataset.statBranch = b.name;
     btn.textContent = b.name;
     btn.addEventListener('click', () => {
         showView('location');
@@ -2973,7 +2994,7 @@ function openBranchPhotoModal(branch, url) {
       <div class="branch-photo-actions">
         ${tel ? `<a class="mini-btn add" href="${tel}" data-phone-branch="${esc(branch.name || '')}" data-phone="${esc(branch.tel || '')}">전화연결</a>` : ''}
         ${mobile ? `<a class="mini-btn" href="${mobile}" data-phone-branch="${esc(branch.name || '')}" data-phone="${esc(branch.mobile || '')}">휴대폰 연결</a>` : ''}
-        <a class="mini-btn" href="${esc(place)}" target="_blank" rel="noopener">플레이스 연결</a>
+        <a class="mini-btn" data-stat-action="map" data-stat-branch="${esc(branch.name)}" href="${esc(place)}" target="_blank" rel="noopener">플레이스 연결</a>
       </div>
     </div>
   `, true);
@@ -3459,6 +3480,7 @@ function renderBlogFeed() {
         const date = formatKoreanBlogDate(item.querySelector('pubDate')?.textContent || '');
         const card = document.createElement('article');
         card.className = 'post-card blog-card';
+        card.dataset.statBranch = PMConversions.branchKey(branch.label);
         card.title = title;
         card.tabIndex = 0;
         card.setAttribute('role', 'button');
@@ -3931,7 +3953,8 @@ function clearBookingAvailability() {
   bookingAvailabilityCache.clear();
 }
 
-function openReserveFlow() {
+function openReserveFlow(intentLogged = false) {
+  if (!isAdmin && !intentLogged) logEvent('reservation_click');
   if (isAdmin) {
     closeModal();
     showView('adm-book');
@@ -3989,11 +4012,13 @@ function openGuestBookingBranch() {
   const wrap = $('#guest-booking-branches');
   getBranches().forEach(branch => {
     const button = document.createElement('button');
+    button.dataset.statBranch = branch.name;
     button.type = 'button';
     button.textContent = branch.name;
     button.addEventListener('click', () => {
       const now = new Date();
       cal = { branch: branch.name, y: now.getFullYear(), m: now.getMonth(), selDate: null, selTime: null };
+      logEvent('branch_select', {branch:branch.name, context:'booking'});
       renderCalendar();
     });
     wrap.append(button);
@@ -4003,6 +4028,7 @@ function openGuestBookingBranch() {
 async function openGuestBookingIntake(serviceDraft) {
   openModal('<div id="guest-booking-intake" class="pm-booking-screen" aria-busy="true"><p role="status">예약 화면을 불러오는 중입니다.</p></div>');
   const root = $('#guest-booking-intake');
+  modalCard.dataset.statBranch = cal.branch;
   try {
     const { mount } = await import('./booking-vehicle/reservation-intake.js');
     if (!root.isConnected || member || isAdmin) return;
@@ -4149,11 +4175,13 @@ function openBranchSelect() {
   const wrap = $('#branch-select');
   branches.forEach(b => {
     const btn = document.createElement('button');
+    btn.dataset.statBranch = b.name;
     btn.type = 'button';
     btn.textContent = b.name;
     btn.addEventListener('click', () => {
       const now = new Date();
       cal = { branch: b.name, y: now.getFullYear(), m: now.getMonth(), selDate: null, selTime: null };
+      logEvent('branch_select', {branch:b.name, context:'booking'});
       renderCalendar();
     });
     wrap.append(btn);
@@ -4200,6 +4228,7 @@ async function renderCalendar(message) {
     <button type="button" class="pm-intake-link pm-booking-bottom-link" id="booking-details-back">‹ 지점 다시 선택</button>
   `, true);
   $('#booking-details-back')?.addEventListener('click', member ? openBranchSelect : openGuestBookingBranch);
+  modalCard.dataset.statBranch = branch;
   const grid = $('#cal-grid');
   ['일','월','화','수','목','금','토'].forEach((d, i) => {
     const el = document.createElement('div');
@@ -4303,6 +4332,7 @@ function renderSlots(branchBookings, occupiedSlots = new Set()) {
       if (cal.selTime === t) el.classList.add('sel');
       el.addEventListener('click', () => {
         cal.selTime = t;
+        logEvent('booking_slot', {branch:cal.branch});
         if (member) renderServiceStep();
         else void openGuestBookingIntake();
       });
@@ -4330,11 +4360,14 @@ function populateBookingServices(list, selected = []) {
 function renderGuestServiceStep(draft = { services: [], memo: '' }) {
   const screen = window.PromotorsBookingReview;
   openModal(screen.serviceMarkup, true);
+  modalCard.dataset.statBranch = cal.branch;
   const list = $('#svc-list');
   populateBookingServices(list, draft.services);
   screen.mountVehicle(modalCard, bookingActor(), cal);
   screen.mountServices(modalCard, draft.memo, choice => {
     openModal(screen.markup, true);
+    modalCard.dataset.statBranch = cal.branch;
+    logEvent('booking_review', {branch:cal.branch});
     const review = screen.mount(modalCard, {
       ...bookingActor(), branch: cal.branch, date: cal.selDate, time: cal.selTime, ...choice,
     });
@@ -4355,6 +4388,8 @@ function renderServiceStep(draft = { services: [], memo: '', coupon: '' }) {
   const actor = bookingActor();
   const screen = window.PromotorsBookingReview;
   openModal(screen.memberServiceMarkup, true);
+  modalCard.dataset.statBranch = cal.branch;
+  logEvent('booking_review', {branch:cal.branch});
   const list = $('#svc-list');
   const memo = $('#svc-memo');
   const readSelection = () => ({
@@ -4554,6 +4589,7 @@ function bindBookingSubmission(readSelection, review = null) {
     if (!ensureBookingTime(selection)) return;
     try {
       let savedBooking = booking;
+      let serverSaved = false;
       if (!member && getSupabaseConfig()) {
         const saved = await supabaseRpc('pm_guest_booking_create_v2', {
           p_booking: { ...booking, bookingPin: privateGuestBookingPin() },
@@ -4561,6 +4597,7 @@ function bindBookingSubmission(readSelection, review = null) {
         });
         if (token !== authToken) return;
         savedBooking = saved || booking;
+        serverSaved = !!saved?.id;
         arr.push(savedBooking);
         store.setLocal('pm-bookings', arr);
       } else if (member && getSupabaseConfig()) {
@@ -4571,6 +4608,7 @@ function bindBookingSubmission(readSelection, review = null) {
         });
         if (token !== authToken) return;
         savedBooking = saved || booking;
+        serverSaved = !!saved?.id;
         arr.push(savedBooking);
         store.setLocal('pm-bookings', arr);
         pushAdminNotification(`${actor.name} ${actor.car} ${cal.branch} ${cal.selDate} ${cal.selTime} 예약 확인 요청`, { bookingId: booking.id });
@@ -4581,6 +4619,7 @@ function bindBookingSubmission(readSelection, review = null) {
         pushAdminNotification(`${actor.name} ${actor.car} ${cal.branch} ${cal.selDate} ${cal.selTime} 예약 확인 요청`, { bookingId: booking.id });
         logWorkAudit('고객 예약', { name: actor.name, car: actor.car, phone: actor.phone, model: actor.model, branch: cal.branch, service: services.join(', ') || '서비스 미선택', bookingDate: cal.selDate, bookingTime: cal.selTime }, '', memo ? `요청메모: ${memo}` : '', member ? '고객' : '비회원');
       }
+      if (serverSaved && !isAdmin) window.PMNaver?.booking(savedBooking.id);
       logEvent('booking_complete', {
         bookingId: savedBooking.id,
         branch: savedBooking.branch,
@@ -7807,6 +7846,7 @@ const PUBLIC_ACTIVITY_VIEWS = Object.freeze(['intro', 'location', 'cases', 'guid
 let activityDateRange = null;
 let activitySelectedBranch = '전체';
 let activitySection = 'dashboard';
+let activityRequest = 0;
 const ACTIVITY_PRESETS = Object.freeze([
   { days: 1, label: '오늘' },
   { days: 7, label: '7일' },
@@ -7814,7 +7854,7 @@ const ACTIVITY_PRESETS = Object.freeze([
   { days: 90, label: '90일' }
 ]);
 function activityDateValue(date) {
-  const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  const shifted = new Date(date.getTime() + 9 * 3600000);
   return shifted.toISOString().slice(0, 10);
 }
 function defaultActivityRange(days = 30) {
@@ -7831,6 +7871,8 @@ function activityDuration(seconds) {
   return `${minutes}분 ${value % 60}초`;
 }
 function activityLabel(type) {
+  if (type === 'booking_slot') return '예약 시간 선택';
+  if (type === 'booking_review') return '예약 내용 확인';
   return ({ session_start:'방문 시작', view_open:'페이지 이동', view_dwell:'페이지 체류', page_exit:'사이트 이탈', page_return:'사이트 복귀', element_click:'요소 클릭', reservation_click:'예약 클릭', reservation_hesitation:'예약 고민 신호', phone_booking_open:'전화예약 열기', phone_call:'전화 연결 시도', login_click:'로그인 클릭', login_complete:'로그인 완료', signup_click:'회원가입 클릭', signup_complete:'회원가입 완료', guest_booking_click:'비회원 예약', branch_select:'지점 선택', booking_complete:'예약 제출 완료', booking_cancel:'예약 취소', coupon_used:'쿠폰 사용', event_enter:'이벤트 응모' })[type] || '기타 활동';
 }
 function activityDetail(item) {
@@ -7898,6 +7940,8 @@ function activityZeroClass(value) {
 }
 function activityPeriodContains(value, from, to) {
   if (!value) return false;
+  const timestamp = new Date(value);
+  if (String(value).includes('T') && Number.isFinite(+timestamp)) value = activityDateValue(timestamp);
   const key = String(value).slice(0, 10).replaceAll('.', '-');
   return key >= from && key <= to;
 }
@@ -7965,6 +8009,7 @@ async function loadNaverAdPerformance(from, to) {
 }
 
 async function renderAdmActivity() {
+  const request = ++activityRequest, token = authToken;
   const body = $('#adm-activity-body');
   if (!body || !isDeveloper()) { if (body) body.innerHTML = ''; return; }
   body.classList.add('activity-wanted');
@@ -7973,21 +8018,29 @@ async function renderAdmActivity() {
   try {
     const rangeStart = new Date(`${activityDateRange.from}T00:00:00+09:00`);
     const endExclusive = new Date(`${activityDateRange.to}T00:00:00+09:00`);
-    endExclusive.setDate(endExclusive.getDate() + 1);
+    endExclusive.setTime(+endExclusive + 86400000);
     const rangeMs = endExclusive - rangeStart;
     const previousStart = new Date(rangeStart.getTime() - rangeMs);
     const serverFloor = new Date(Date.now() - 90 * 86400000);
     const historyStart = previousStart > serverFloor ? previousStart : serverFloor;
     const [logs, naverAds] = await Promise.all([
-      supabaseRpc('pm_activity_read_v2', {
-        p_token: authToken,
-        p_from: historyStart.toISOString(),
-        p_to: endExclusive.toISOString(),
-        p_limit: 10000
-      }),
+      PMConversions.readPeriod((p_from,p_to,p_limit) =>
+        supabaseRpc('pm_activity_read_v2',{p_token:token,p_from,p_to,p_limit}), historyStart, endExclusive),
       loadNaverAdPerformance(activityDateRange.from, activityDateRange.to)
     ]);
-    const allItems = Array.isArray(logs) ? logs : [];
+    if (request !== activityRequest || token !== authToken || !isDeveloper()) return;
+    const byPhone = new Map(PHONE_BOOKING_BRANCHES.map(b=>[b.phone.replace(/\D/g,''), b.name]));
+    for (const b of getBranches()) {
+      const number = String(b.tel || '').replace(/\D/g,'');
+      if (number && !byPhone.has(number)) byPhone.set(number,b.name);
+    }
+    const byBooking = new Map(getBookings().filter(b=>b.id).map(b=>[String(b.id),b.branch]));
+    const allItems = logs.map(item => {
+      const p = item.payload || {};
+      const branch = item.event_type === 'phone_call' ? byPhone.get(String(p.phone || p.tel || p.number || '').replace(/\D/g,''))
+        : item.event_type === 'booking_complete' ? byBooking.get(String(p.bookingId)) : '';
+      return branch ? {...item, payload:{...p,branch}} : item;
+    });
     const adminSessionIds = new Set(
       allItems
         .filter(item => ['main', 'general'].includes(item.actor_role))
@@ -8091,17 +8144,7 @@ async function renderAdmActivity() {
       const bookingId = String(item.payload?.bookingId || '');
       if (bookingId && allBookingIds.has(bookingId)) matchedBookingIdByLog.set(item, bookingId);
     });
-    submittedBookings.forEach(booking => {
-      const bookingId = String(booking.id || '');
-      if (!bookingId || [...matchedBookingIdByLog.values()].includes(bookingId)) return;
-      const bookingTime = new Date(booking.createdAt || booking.date || 0).getTime();
-      const candidates = bookingLogs
-        .filter(item => !matchedBookingIdByLog.has(item) && activitySameBranch(item.payload?.branch, booking.branch))
-        .map(item => ({ item, gap:Math.abs(new Date(item.created_at || 0).getTime() - bookingTime) }))
-        .filter(candidate => Number.isFinite(candidate.gap) && candidate.gap <= 20 * 60 * 1000)
-        .sort((a, b) => a.gap - b.gap);
-      if (candidates[0]) matchedBookingIdByLog.set(candidates[0].item, bookingId);
-    });
+    // 시간과 지점만 같은 다른 고객의 예약은 연결하지 않는다.
     const resolvedBookingIdForLog = item => matchedBookingIdByLog.get(item) || '';
     const linkedBookingIds = new Set(matchedBookingIdByLog.values());
     const unlinkedBookingLogs = bookingLogs.filter(item => !matchedBookingIdByLog.has(item));
@@ -8162,7 +8205,7 @@ async function renderAdmActivity() {
         if (resolvedBookingId) channel.linkedBookingIds.add(resolvedBookingId);
       }
     });
-    const branchNames = [...new Set([...getBranches().map(branch => branch.name), ...submittedBookings.map(booking => booking.branch), ...runs.map(run => run.branch)].filter(Boolean))];
+    const branchNames = [...new Set([...getBranches().map(branch => branch.name), ...submittedBookings.map(booking => booking.branch), ...runs.map(run => run.branch)].filter(Boolean))].filter((b,i,list)=>list.findIndex(other=>activitySameBranch(other,b))===i);
     if (activitySelectedBranch !== '전체' && !branchNames.some(name => activitySameBranch(name, activitySelectedBranch))) {
       activitySelectedBranch = '전체';
     }
@@ -8172,7 +8215,7 @@ async function renderAdmActivity() {
       confirmed: confirmedBookings.filter(item => activitySameBranch(item.branch, name)).length,
       visits: runs.filter(item => activitySameBranch(item.branch, name)).length,
       completed: completedRuns.filter(item => activitySameBranch(item.branch, name)).length,
-      cancelled: submittedBookings.filter(item => activitySameBranch(item.branch, name) && !isActiveBooking(item)).length,
+      cancelled: submittedBookings.filter(item => activitySameBranch(item.branch, name) && isCancelledBooking(item)).length,
       calls: visitorItems.filter(item => item.event_type === 'phone_call' && activitySameBranch(item.payload?.branch, name)).length
     }));
     const selectedBranchRow = activitySelectedBranch === '전체'
@@ -8186,16 +8229,20 @@ async function renderAdmActivity() {
           calls:total.calls + row.calls
         }), { bookings:0, confirmed:0, visits:0, completed:0, cancelled:0, calls:0 })
       : branchRows.find(row => activitySameBranch(row.name, activitySelectedBranch));
+    const selectedSessionIds = new Set(visitorItems
+      .filter(item=>activitySameBranch(item.payload?.branch,activitySelectedBranch))
+      .map(item=>item.payload?.sessionId).filter(Boolean));
+    const includedSession = item => activitySelectedBranch === '전체' || selectedSessionIds.has(item.payload?.sessionId);
     const selectedVisitorKeys = new Set(
       visitorItems
-        .filter(item => ['branch_select', 'phone_call', 'booking_complete'].includes(item.event_type))
+        .filter(includedSession)
         .filter(item => activitySelectedBranch === '전체' || activitySameBranch(item.payload?.branch, activitySelectedBranch))
         .map(item => item.visitor_key)
         .filter(Boolean)
     );
     const selectedChannelMap = new Map();
     sessionStarts
-      .filter(item => activitySelectedBranch === '전체' || selectedVisitorKeys.has(item.visitor_key))
+      .filter(includedSession)
       .forEach(item => {
         const name = activityChannel(item);
         const channel = selectedChannelMap.get(name) || makeChannel(name);
@@ -8206,9 +8253,9 @@ async function renderAdmActivity() {
       });
     visitorItems.forEach(item => {
       if (activitySelectedBranch !== '전체'
-        && item.event_type === 'booking_complete'
+        && ['booking_complete','phone_call'].includes(item.event_type)
         && !activitySameBranch(item.payload?.branch, activitySelectedBranch)) return;
-      if (activitySelectedBranch !== '전체' && !selectedVisitorKeys.has(item.visitor_key)) return;
+      if (!includedSession(item)) return;
       const channel = selectedChannelMap.get(channelNameForItem(item));
       if (!channel) return;
       if (item.event_type === 'view_dwell') channel.dwell += Number(item.payload?.seconds || 0);
@@ -8266,7 +8313,7 @@ async function renderAdmActivity() {
       const bookingId = resolvedBookingIdForLog(item);
       if (!bookingId) return;
       const start = sessionStartById.get(item.payload?.sessionId);
-      if (activityChannel(start) !== '네이버 검색광고') return;
+      if (activityChannel(start || item) !== '네이버 검색광고') return;
       naverLinkedReservationIds.add(bookingId);
       const campaignName = String(start?.payload?.campaign || '').trim();
       if (!campaignName) return;
@@ -8311,7 +8358,7 @@ async function renderAdmActivity() {
     });
     const lastCollectedAt = items[0]?.created_at ? new Date(items[0].created_at).toLocaleString('ko-KR') : '수집 내역 없음';
     const unknownPerformance = selectedChannels.find(channel => channel.name === '미분류');
-    const selectedSessionStarts = sessionStarts.filter(item => activitySelectedBranch === '전체' || selectedVisitorKeys.has(item.visitor_key));
+    const selectedSessionStarts = sessionStarts.filter(includedSession);
     const phoneSessionIds = new Set(selectedPhoneItems.map(item => item.payload?.sessionId).filter(Boolean));
     const bookingSessionIds = new Set(
       visitorItems
@@ -8356,7 +8403,7 @@ async function renderAdmActivity() {
     );
     const telElementClicks = visitorItems
       .filter(item => item.event_type === 'element_click' && /^tel:/i.test(String(item.payload?.target || '')))
-      .filter(item => activitySelectedBranch === '전체' || selectedVisitorKeys.has(item.visitor_key));
+      .filter(includedSession);
     const qualityAlerts = [];
     if (adUnavailableCount) qualityAlerts.push('네이버 광고 숫자를 불러오지 못했습니다. 잠시 후 다시 확인해주세요.');
     if (!adUnavailableCount && selectedChannels.some(channel => channel.name === '네이버 검색광고' && channel.visitors.size) && Number(adTotals.clicks || 0) === 0) {
@@ -8394,14 +8441,14 @@ async function renderAdmActivity() {
     const channelBookingTotal = channelTableRows.reduce((sum, row) => sum + row.created, 0);
     const simpleAdPanel = naverAds?.configured ? `
       <section class="settings-card activity-simple-ad">
-        <div class="activity-section-head"><div><h3>네이버 광고 결과</h3><p>${esc(naverAds.period?.from || activityDateRange.from)} ~ ${esc(naverAds.period?.to || activityDateRange.to)}</p></div><strong>${adUnavailableCount ? '확인 필요' : '정상'}</strong></div>
+        <div class="activity-section-head"><div><h3>네이버 광고 결과 · 전체 지점</h3><p>${esc(naverAds.period?.from || activityDateRange.from)} ~ ${esc(naverAds.period?.to || activityDateRange.to)}</p></div><strong>${adUnavailableCount ? '확인 필요' : '정상'}</strong></div>
         <div class="activity-simple-kpis">
           <article class="${activityZeroClass(adTotals.impressions)}"><span>광고 노출</span><strong>${Number(adTotals.impressions || 0).toLocaleString()}회</strong></article>
           <article class="${activityZeroClass(adTotals.clicks)}"><span>광고 클릭</span><strong>${Number(adTotals.clicks || 0).toLocaleString()}회</strong></article>
           <article class="${activityZeroClass(adTotals.cost)}"><span>사용한 광고비</span><strong>${Math.round(Number(adTotals.cost || 0)).toLocaleString()}원</strong></article>
           <article class="${activityZeroClass(naverLinkedReservationIds.size)}"><span>광고에서 온 예약</span><strong>${naverLinkedReservationIds.size}건</strong></article>
         </div>
-        <div class="activity-table-wrap"><table class="activity-table"><thead><tr><th>광고 이름</th><th>노출</th><th>클릭</th><th>광고비</th><th>예약</th></tr></thead><tbody>${(naverAds.campaigns || []).map(campaign => `<tr><td><strong>${esc(campaign.name || '이름 없음')}</strong><small>${campaign.unavailable ? '숫자 확인 필요' : campaign.enabled ? '운영 중' : '중지'}</small></td><td>${Number(campaign.impressions || 0).toLocaleString()}회</td><td>${Number(campaign.clicks || 0).toLocaleString()}회</td><td>${Math.round(Number(campaign.cost || 0)).toLocaleString()}원</td><td>${siteReservationsByCampaign.get(String(campaign.name || '').trim())?.size || 0}건</td></tr>`).join('') || '<tr><td colspan="5">선택한 기간의 광고 내역이 없습니다.</td></tr>'}</tbody></table></div>
+        <div class="activity-table-wrap"><table class="activity-table"><thead><tr><th>광고 이름</th><th>노출</th><th>클릭</th><th>광고비</th><th>예약</th></tr></thead><tbody>${(naverAds.campaigns || []).map(campaign => `<tr><td><strong>${esc(campaign.name || '이름 없음')}</strong><small>${campaign.unavailable ? '숫자 확인 필요' : campaign.enabled ? '운영 중' : '중지'}</small></td><td>${Number(campaign.impressions || 0).toLocaleString()}회</td><td>${Number(campaign.clicks || 0).toLocaleString()}회</td><td>${Math.round(Number(campaign.cost || 0)).toLocaleString()}원</td><td>${siteReservationsByCampaign.get(String(campaign.name || '').trim())?.size?.toLocaleString() ?? '미연결'}</td></tr>`).join('') || '<tr><td colspan="5">선택한 기간의 광고 내역이 없습니다.</td></tr>'}</tbody></table></div>
       </section>` : `
       <section class="settings-card activity-friendly-empty"><h3>네이버 광고 숫자를 불러오지 못했습니다</h3><p>잠시 후 새로고침하거나 기간을 7일로 바꿔 확인해주세요.</p></section>`;
 
@@ -8472,12 +8519,16 @@ async function renderAdmActivity() {
       <nav class="activity-view-tabs" aria-label="분석 화면">
         <button type="button" data-activity-section="dashboard" class="${activitySection === 'dashboard' ? 'active' : ''}">한눈에 보기</button>
         <button type="button" data-activity-section="acquisition" class="${activitySection === 'acquisition' ? 'active' : ''}">유입·광고</button>
+        <button type="button" data-activity-section="conversions" class="${activitySection === 'conversions' ? 'active' : ''}">지점별 전환</button>
         <button type="button" data-activity-section="logs" class="${activitySection === 'logs' ? 'active' : ''}">행동 기록</button>
       </nav>
       <section class="settings-card activity-branch-tabs activity-simple-branches">
         ${['전체', ...branchNames].map(name => `<button type="button" data-activity-branch="${esc(name)}" class="${activitySelectedBranch === name || (activitySelectedBranch !== '전체' && activitySameBranch(activitySelectedBranch, name)) ? 'active' : ''}">${esc(name === '전체' ? '전체 지점' : name)}</button>`).join('')}
       </section>
-      <div class="activity-clean-view">${activitySection === 'dashboard' ? dashboardPanel : activitySection === 'acquisition' ? acquisitionPanel : logsPanel}</div>`;
+      <div class="activity-clean-view">${activitySection === 'dashboard' ? dashboardPanel : activitySection === 'acquisition' ? acquisitionPanel : activitySection === 'logs' ? logsPanel : ''}</div>`;
+    if (activitySection === 'conversions') {
+      PMConversionPanel.mount(body.querySelector('.activity-clean-view'), items, getBookings(), activitySelectedBranch, esc);
+    }
     body.querySelectorAll('[data-activity-section]').forEach(button => button.addEventListener('click', () => {
       activitySection = button.dataset.activitySection || 'dashboard';
       renderAdmActivity();
@@ -8502,6 +8553,7 @@ async function renderAdmActivity() {
       renderAdmActivity();
     });
   } catch (error) {
+    if (request !== activityRequest || token !== authToken || !isDeveloper()) return;
     body.innerHTML = `<section class="settings-card"><p class="form-error">개발자 전용 실제 로그를 불러오지 못했습니다. 활동 로그 SQL 적용 여부를 확인하세요.</p><small>${esc(error.message || '')}</small></section>`;
   }
 }
@@ -9564,7 +9616,7 @@ async function startApp() {
     const seconds = reserveIntentAt ? Math.round((Date.now() - reserveIntentAt) / 1000) : 0;
     logEvent('reservation_click', { view: document.body.dataset.view || 'intro', intentSeconds: seconds });
     if (seconds >= 5) logEvent('reservation_hesitation', { seconds, signal: 'cta_dwell' });
-    openReserveFlow();
+    openReserveFlow(true);
   });
   $('.logo').addEventListener('dblclick', () => {
     if (isAdmin) {
