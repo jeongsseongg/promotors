@@ -24,8 +24,11 @@ function read(file){
 }
 http.createServer((req,res)=>{
   const file=files.get(req.url);
+  const page=file==='index.html'&&req.headers['sec-fetch-mode']==='navigate'
+    &&req.headers['sec-fetch-dest']==='document';
+  const external=['cross-site','same-site'].includes(req.headers['sec-fetch-site']);
   if(!file||req.headers.host!=='127.0.0.1:'+port||!['GET','HEAD'].includes(req.method)
-    ||['cross-site','same-site'].includes(req.headers['sec-fetch-site']))return res.writeHead(404).end();
+    ||(external&&!page))return res.writeHead(404).end();
   try{
     const {bytes,compressed}=read(file);
     const br=compressed&&/\bbr\b/.test(req.headers['accept-encoding']);
