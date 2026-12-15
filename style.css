@@ -369,7 +369,8 @@ body {
   visibility: visible;
   transform: translateX(-50%) translateY(0);
 }
-.dropdown button {
+.dropdown a { text-decoration: none; }
+.dropdown :is(button, a) {
   display: block;
   width: 100%;
   border: none;
@@ -384,7 +385,7 @@ body {
   border-radius: 6px;
   transition: background .15s, color .15s;
 }
-.dropdown button:hover { background: #f2f5f8; color: var(--navy); font-weight: 700; }
+.dropdown :is(button, a):hover { background: #f2f5f8; color: var(--navy); font-weight: 700; }
 
 /* ===== 화면(뷰) 전환 ===== */
 .view { display: none; }
@@ -487,6 +488,8 @@ body[data-view="intro"] .view.active { overflow: hidden; }
   color: var(--navy);
   text-shadow: 0 2px 8px rgba(30,36,100,.12);
 }
+.section-kicker a { color: inherit; text-decoration: none; }
+.section-kicker a:is(:hover, :focus-visible) { text-decoration: underline; }
 .section-kicker .line {
   width: 90px;
   height: 4px;
@@ -2926,6 +2929,7 @@ body:not(.developer) .developer-only { display: none !important; }
   line-height: 1.7;
   white-space: pre-line;
 }
+.blog-preview .case-detail-link { display: inline-flex; align-items: center; min-height: 48px; font-weight: 700; color: var(--navy); }
 .blog-preview-actions .modal-submit { flex: 1 1 220px; }
 .step-photo-preview {
   min-height: 120px;

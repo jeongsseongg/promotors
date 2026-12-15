@@ -3,7 +3,7 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const outDir = path.join(root, 'dist');
-const files = ['index.html', 'style.css', 'config.js', 'app.js', 'robots.txt', 'sitemap.xml', 'manifest.webmanifest', 'sw.js', 'account-pages.css', '_headers'];
+const files = ['index.html', 'style.css', 'search-pages.css', 'case-feed.js', 'case-search.js', 'case-search.css', 'config.js', 'app.js', 'robots.txt', 'sitemap.xml', 'manifest.webmanifest', 'sw.js', 'account-pages.css', '_headers'];
 const dirs = ['analytics', 'app-launch', 'images', 'fonts', 'design-guidelines', 'notifications', 'privacy', 'account-deletion', 'booking-vehicle', '.well-known'];
 
 fs.rmSync(outDir, { recursive: true, force: true });
@@ -65,4 +65,5 @@ for(const file of insightFiles){
   }
   fs.writeFileSync(path.join(insightDir,file),body);
 }
+require('./search-pages.cjs').build(outDir);
 console.log(`Built static site in ${outDir}`);

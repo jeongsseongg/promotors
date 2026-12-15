@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="only light">
-<title>프로모터스 - 수입차 정비 전문</title>
+<title>안산·화성 새솔·부천 수입차 정비 예약 | 프로모터스</title>
 <meta name="description" content="안산·화성(새솔)·부천 수입차 정비 전문 프로모터스. 실제 정비사례를 확인하고 가까운 지점에 예약하세요. 입고부터 작업·검수·완료까지 진행 상황과 작업사진, 지난 정비기록을 한곳에서 관리할 수 있습니다.">
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
-<meta property="og:title" content="프로모터스 - 수입차 정비 전문">
+<meta property="og:title" content="안산·화성 새솔·부천 수입차 정비 예약 | 프로모터스">
 <meta property="og:description" content="안산·화성(새솔)·부천 수입차 정비 전문 프로모터스. 실제 정비사례를 확인하고 가까운 지점에 예약하세요. 입고부터 작업·검수·완료까지 진행 상황과 작업사진, 지난 정비기록을 한곳에서 관리할 수 있습니다.">
 <meta property="og:url" content="https://www.promotors.kr/">
 <meta property="og:image" content="https://www.promotors.kr/images/logo-lockup.png">
@@ -22,23 +22,18 @@
 <meta name="google-site-verification" content="SotOZtgI14Wszwoj3Bn60rEhg_DZNzoKcxFK7TlYPjU">
 <!-- 빙: <meta name="msvalidate.01" content="발급코드"> -->
 
-<!-- 지역 업체 구조화 데이터 (검색결과에 업체정보·전화 노출) -->
+<!-- 브랜드 정보 (주소와 전화는 각 지점 페이지에 표시) -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "AutoRepair",
+  "@type": "Organization",
   "name": "프로모터스",
   "description": "안산·화성(새솔)·부천 수입차 정비 전문 프로모터스. 실제 정비사례를 확인하고 가까운 지점에 예약하세요. 입고부터 작업·검수·완료까지 진행 상황과 작업사진, 지난 정비기록을 한곳에서 관리할 수 있습니다.",
   "url": "https://www.promotors.kr/",
   "logo": "https://www.promotors.kr/images/logo-lockup.png",
   "image": "https://www.promotors.kr/images/logo-lockup.png",
-  "telephone": "+82-31-831-9738",
   "areaServed": ["안산시", "화성시", "부천시"],
-  "address": {
-    "@type": "PostalAddress",
-    "addressCountry": "KR",
-    "addressLocality": "안산시"
-  }
+  "sameAs": ["https://blog.naver.com/lsh861124", "https://blog.naver.com/yjjs01251"]
 }
 </script>
 <link rel="icon" type="image/png" href="images/logo-icon.png">
@@ -110,8 +105,9 @@
         <li>
           <button class="nav-btn" data-view="cases">정비사례</button>
           <div class="dropdown">
-            <button data-view="cases">지점별 정비사례</button>
-            <button data-view="guide">브랜드별 정비 가이드</button>
+            <a href="/cases/brands/">브랜드별 정비사례</a>
+            <a href="/cases/symptoms/">증상별 정비사례</a>
+            <button data-view="cases" data-page="branch-cases">지점별 정비사례</button>
           </div>
         </li>
         <li>
@@ -151,7 +147,7 @@
         <button type="button" class="slide-nav next" id="intro-next" aria-label="다음 소개 이미지">›</button>
         <div class="slide-dots" id="intro-dots"></div>
         <div class="placeholder">
-          <p class="ph-tel">안산점 031.831.9738</p>
+          <p class="ph-tel">안산점 031.439.3986</p>
           <p class="ph-note">관리자 로그인 후 소개 이미지를 최대 10장까지 등록하세요</p>
         </div>
         <button type="button" class="mini-btn photo-edit admin-only main-admin-only" id="btn-shop-img">소개 이미지 관리</button>
@@ -173,7 +169,7 @@
 
     <!-- ③ 정비사례 -->
     <div class="view" id="view-cases">
-      <p class="section-kicker case-kicker"><span class="line"></span><strong>프로모터스의 작업 기록</strong><span class="line"></span></p>
+      <p class="section-kicker case-kicker"><span class="line"></span><strong><a href="/cases/">프로모터스의 작업 기록</a></strong><span class="line"></span></p>
       <div class="case-section-nav">
         <nav class="case-branch-tabs" aria-label="지점별 정비사례">
           <button type="button" class="case-branch-tab active" data-blog-branch="ansan" aria-pressed="true">안산점</button>
