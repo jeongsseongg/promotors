@@ -47,4 +47,22 @@ for (const dir of dirs) {
   if (fs.existsSync(src)) copyDirectory(src, path.join(outDir, dir));
 }
 
+// Explicit allowlist. Local measurements, exports, SQL and screenshots must never be published.
+const insightDir = path.join(outDir,'insights');
+fs.mkdirSync(insightDir,{recursive:true});
+const insightFiles = ['index.html','app.js','ui.js','views.js','report.js','paths.js','keywords.js','chart.js',
+  'calendar-picker.js','calendar-presets.js','calendar-grid.js','date-range.js','live.js',
+  'bellore.css','calendar.css','promotors.css','keywords.css','live.css'];
+for(const file of insightFiles){
+  let body=fs.readFileSync(path.join(root,'insights',file),'utf8')
+    .replaceAll('/regular.woff2','/fonts/pretendard/static/Pretendard-Regular.subset.woff2')
+    .replaceAll('/bold.woff2','/fonts/pretendard/static/Pretendard-Bold.subset.woff2');
+  if(file==='index.html'){
+    body=body.replace('</head>','<link rel="stylesheet" href="live.css"></head>')
+      .replace('<body>','<body class="waiting" data-source="live"><section id="access" role="status"><strong>프로모터스 방문 통계</strong><p>관리자 권한을 확인하고 있습니다.</p><a href="/">홈으로 돌아가기</a></section>')
+      .replace('로컬 미리보기','통합관리자').replace('내 컴퓨터에서만 보기','방문 통계');
+    if(!body.includes('data-source="live"'))throw Error('Missing analytics access gate');
+  }
+  fs.writeFileSync(path.join(insightDir,file),body);
+}
 console.log(`Built static site in ${outDir}`);

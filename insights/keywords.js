@@ -135,13 +135,14 @@ function importPanel(){
  },'date-button');
  form.append(el('summary','집계 자료 추가'),text,add,note);box.append(form);return box;
 }
-export function keywordPage(rows,from,to){
+export function keywordPage(rows,from,to,live=false){
  const selected=rows.filter(row=>row[0]>=from&&row[0]<=to);
  const t=totals(selected);
  const summary=['프로모터스 네이버 검색광고 · '+from+' ~ '+to,
  '광고 방문 '+t.visits+'회 · 실제 검색어 '+new Set(selected.map(row=>row[1]).filter(Boolean)).size+'개',
  '전화 버튼을 누른 방문 '+t.phone+'회 · 예약 접수 '+t.booked+'건 · 취소 '+t.cancel+'건'].join('\n');
- return {nodes:[cards(selected),list(selected),importPanel()],summary};
+ const note=live?panel('누적 보관 안내','날짜를 바꿔도 검색어 기록은 유지됩니다. 전달되지 않은 검색어는 미확인으로 표시합니다.'):importPanel();
+ return {nodes:[cards(selected),list(selected),note],summary};
 }
 export function querySeries(rows,start,end){
  const result=new Map();

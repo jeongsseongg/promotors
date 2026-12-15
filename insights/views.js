@@ -33,7 +33,7 @@ function advice(r){
  const repeat=r.press-r.phone;
  const head=a.length?'지점에 보낸 예약 알림이 실패했습니다':repeat?'전화 버튼을 여러 번 누른 방문이 있습니다':
  r.saved.length?'취소를 제외한 접수는 '+r.open+'건입니다':'이 기간에는 접수된 예약이 없습니다';
- const text=a.length?a[0].branch+' 관리자 알림 '+sum(a,'failed')+'회가 발송 인증 만료로 실패했습니다. 접수 내역을 먼저 확인하세요.':
+ const text=a.length?[...new Set(a.map(e=>e.branch))].join(' · ')+' 관리자 알림 '+sum(a,'failed')+'회가 실패하거나 차단됐습니다. 접수 내역을 확인하세요.':
  repeat?'전화 버튼은 총 '+r.press+'번 눌렸고, 한 방문에서 여러 번 누른 경우를 합치면 '+r.phone+'회입니다.':
  '전화 버튼을 누른 뒤 실제로 통화했는지는 지점의 통화 기록과 대조해야 합니다.';
  copy.append(el('strong',head),el('p',text));
@@ -144,12 +144,16 @@ function suggestions(r){
 }
 function bookings(r){
  const b=panel('예약 처리 현황','신규 접수와 확정, 취소를 나눴습니다.');
- b.append(listRow('접수 대기','',r.open-r.confirmed+'건','clock'),listRow('예약 확정','',r.confirmed+'건','check'),
+ b.append(listRow('접수 대기','',r.saved.filter(e=>e.status==='신규').length+'건','clock'),listRow('예약 확정','',r.confirmed+'건','check'),
  listRow('예약 취소','',r.cancelled+'건','calendar'));
- const m=panel('문자와 알림','예약과 연결해 실패 원인까지 확인한 건만 표시합니다.');
+ for(const [state,label] of [['완료','정비 완료'],['기타','상태 확인']]){
+  const n=r.saved.filter(e=>e.status===state).length;
+  if(n)b.append(listRow(label,'',n+'건','form'));
+ }
+ const m=panel('문자와 알림','예약과 연결된 관리자 알림의 실패·차단 기록입니다.');
  const failed=r.saved.filter(e=>e.failed);
- failed.forEach(e=>m.append(listRow(e.branch+' · '+r.short(e.day),'관리자 알림 발송 인증 만료',e.failed+'회 실패','warn')));
- if(!failed.length)m.append(el('p','이 자료에서 원인까지 연결된 실패 기록이 없습니다.'));
+ failed.forEach(e=>m.append(listRow(e.branch+' · '+r.short(e.day),'관리자 알림 실패·차단',e.failed+'회 실패','warn')));
+ if(!failed.length)m.append(el('p','이 자료에서 확인된 실패·차단 기록이 없습니다.'));
  m.append(el('p','고객의 문자 앱 열기와 실제 발송·수신 여부는 이 자료에서 확인할 수 없습니다.','small'));
  return [grid(b,m),paths(r,'전체',true)];
 }

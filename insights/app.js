@@ -30,7 +30,7 @@ function init([data,archive]){
  const earliest=archive[0]?.[0]||data.start,latest=archive.at(-1)?.[0]||normalEnd;
  let keywordRange={from:earliest,to:latest},isKeyword=false;
  if(archive.length)data.queries=querySeries(archive,data.start,normalEnd);
- let first=0,last=data.days.length-1,scope=scopes[0],timer;
+ let first=Math.max(0,data.days.length-30),last=data.days.length-1,scope=scopes[0],timer;
  for(const [key,[title,short,name]] of Object.entries(nav)){
   for(const mobile of [true,false]){
    const a=el('a',undefined,'nav-item');a.href='#'+key;a.append(icon(name),el('span',mobile?short:title));
@@ -58,7 +58,7 @@ function init([data,archive]){
   if(!Object.hasOwn(nav,key))key='home';
   const ads=key==='ads';
   isKeyword=key==='keywords';
-  const collection=isKeyword?keywordPage(archive,keywordRange.from,keywordRange.to):null;
+  const collection=isKeyword?keywordPage(archive,keywordRange.from,keywordRange.to,data.live):null;
   const r=report(data,first,last,ads?scopes[0]:scope);
   document.querySelectorAll('.nav-item').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+key?'page':'false'));
   $('h1').textContent=$('#crumb').textContent=nav[key][0];$('#subtitle').textContent=nav[key][3];
@@ -82,11 +82,15 @@ function init([data,archive]){
   };
   $('.timeline')?.cleanup();
   $('#view').replaceChildren(...(collection?.nodes||views(key,r,branch||'전체')));
-  $('#foot').textContent='프로모터스  ·  '+to+'까지 선택  ·  한국 시간 기준  ·  실시간 갱신 없음';
+  $('#foot').textContent='프로모터스  ·  '+to+'까지 선택  ·  한국 시간 기준  ·  '+(data.live?'새로고침하면 최신 자료를 불러옵니다.':'실시간 갱신 없음');
  }
  window.onhashchange=()=>{if(location.hash!=='#main'){render();if(location.hash.startsWith('#clicks/'))$('#view').lastElementChild.scrollIntoView();else window.scrollTo(0,0)}};
  render();
 }
-Promise.all(['/summary.json','/keywords.json'].map(url=>fetch(url).then(res=>res.json()))).then(init).catch(error=>{
+if(document.body.dataset.source==='live'){
+ import('./live.js').then(module=>module.start(init)).catch(()=>{
+  $('#access p').textContent='통계 화면을 불러오지 못했습니다. 새로고침해 주세요.';
+ });
+}else Promise.all(['/summary.json','/keywords.json'].map(url=>fetch(url).then(res=>res.json()))).then(init).catch(error=>{
  $('#view').textContent='방문 기록을 불러오지 못했습니다. 이 컴퓨터의 집계 파일을 확인하세요.';console.error(error);
 });

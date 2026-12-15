@@ -1,0 +1,29 @@
+body.waiting>:not(#access),body:not(.waiting)>#access{display:none}
+#access{margin:12vh auto;max-width:min(92vw,440px);padding:var(--card);background:white;border:1px solid var(--line);border-radius:16px}
+#access strong{color:var(--blue);font-size:20px}
+#access p{margin:var(--space) 0}
+#access a,.back-admin{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;padding:8px 14px;background:var(--soft);color:var(--blue);font-weight:650;font-size:14px}
+#access a{min-height:48px;background:var(--yellow)}
+@media(max-width:740px){
+ .app-header{padding-inline:12px}
+ .header-actions{gap:4px}
+ .back-admin{padding-inline:10px;font-size:13px}
+ .keyword-list .search select{flex:1}
+ .search input{font-size:16px}
+ .kw-pages .chip{min-height:44px}
+ .page-intro p:not(.eyebrow){word-break:keep-all}
+ .nav-item{min-height:48px}
+}
+@media(max-width:385px){
+ .nav-item{font-size:12px}
+ #period{letter-spacing:-.35px}
+}
+@media(min-width:1001px){
+ .sidebar{overflow-y:auto}
+ .sidebar-note{padding-top:24px}
+ .panel:has(table) td{vertical-align:top}
+}
+@media(min-width:881px) and (max-width:1120px){
+ th,td{padding-inline:6px}
+ .panel:has(table){padding-inline:16px}
+}

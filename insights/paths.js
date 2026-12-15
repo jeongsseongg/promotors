@@ -26,7 +26,8 @@ function adInfo(e){
  return detail(adLabel(e),'광고 번호 끝자리 '+(e.ad||'미확인')+' · 광고그룹 끝자리 '+(e.group||'미확인'));
 }
 function outcome(e){
- return e.status==='전화'?('전화 '+e.times+'번'):e.status==='신규'?'접수 대기':e.status==='취소'?'예약 취소':'예약 확정';
+ return e.status==='전화'?('전화 '+e.times+'번'):e.status==='신규'?'접수 대기':e.status==='취소'?'예약 취소':
+  e.status==='예약'?'예약 확정':e.status==='완료'?'정비 완료':'상태 확인';
 }
 function row(r,e){
  const keyword=el('div',e.query||e.source,'query');
