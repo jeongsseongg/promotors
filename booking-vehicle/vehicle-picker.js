@@ -49,7 +49,7 @@ function makeChoice(className, name, media) {
   return button;
 }
 
-function brandLogo(id) {
+export function brandLogo(id) {
   if (logoFiles[id]) {
     const img = document.createElement('img');
     img.className = 'pm-vehicle-logo-file';

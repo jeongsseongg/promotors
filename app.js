@@ -1004,8 +1004,8 @@ let member = authToken ? store.get('pm-member', null) : null;
 
 /* ---------- 기본 데이터 ---------- */
 const DEFAULT_BRANCHES = [
-  { name: '프로모터스 안산점', tel: '031.831.9738', mobile: '', addr: '[주소를 입력해주세요]', map: '', url: '', imageKey: '' },
-  { name: '프로모터스 새솔점', tel: '[전화번호를 입력해주세요]', mobile: '', addr: '[주소를 입력해주세요]', map: '', url: '', imageKey: '' }
+  { name: '프로모터스 안산점', tel: '031.439.3986', mobile: '', addr: '[주소를 입력해주세요]', map: '', url: '', imageKey: '' },
+  { name: '프로모터스 새솔점', tel: '031.831.9738', mobile: '', addr: '[주소를 입력해주세요]', map: '', url: '', imageKey: '' }
 ];
 const DEFAULT_NOTICES = [];
 
@@ -1513,6 +1513,10 @@ function scrollMobilePublicView(name) {
 function wireNav() {
   $$('.top-nav [data-view]').forEach(btn => {
     btn.addEventListener('click', e => {
+      if (btn.dataset.page === 'branch-cases' && !isAdmin && !document.documentElement.classList.contains('native-app')) {
+        location.assign('/cases/branches/' + selectedBlogBranch + '/');
+        return;
+      }
       const adminMenuTrigger = btn.classList.contains('nav-btn') && btn.closest('li.admin-only');
       if (adminMenuTrigger && window.matchMedia('(max-width: 900px)').matches) {
         e.preventDefault();
@@ -1531,7 +1535,11 @@ function wireNav() {
       if (btn.dataset.view === 'adm-inquiry') renderAdmInquiry();
       if (btn.dataset.view === 'adm-settings') renderAdmSettings();
       if (btn.dataset.view === 'adm-activity') renderAdmActivity();
-      if (btn.dataset.view === 'cases' && !btn.dataset.tab) activateTab('tab-blog');
+      if (btn.dataset.view === 'cases' && !btn.dataset.tab) {
+        activateTab('tab-blog');
+        if (e.detail) btn.blur();
+        if (window.matchMedia('(max-width: 900px)').matches) $('.nav-row')?.scrollIntoView({block:'start'});
+      }
       if (btn.dataset.view === 'guide') renderCases();
       if (btn.dataset.tab) activateTab(btn.dataset.tab);
       scrollMobilePublicView(btn.dataset.view);
@@ -3198,7 +3206,7 @@ function blogPostPreviewText(description, originalTitle, compactTitle) {
   return text.length > 900 ? `${text.slice(0, 899).trim()}…` : text;
 }
 
-function openBlogPreview({ title, originalTitle, description, date, imageSrc, link, branchLabel }) {
+function openBlogPreview({ title, originalTitle, description, date, imageSrc, link, branchLabel, casePath }) {
   const previewText = blogPostPreviewText(description, originalTitle, title);
   openModal(`
     <article class="blog-preview">
@@ -3211,6 +3219,7 @@ function openBlogPreview({ title, originalTitle, description, date, imageSrc, li
       </div>
       <h3>${esc(title)}</h3>
       <p>${esc(previewText)}</p>
+      ${casePath ? '<a class="case-detail-link" href="'+esc(casePath)+'">정비사례 상세 보기 →</a>' : ''}
     </article>
     <div class="modal-actions blog-preview-actions">
       <button type="button" class="modal-submit" id="blog-preview-more">블로그에서 더 보기</button>
@@ -3495,8 +3504,11 @@ function renderBlogFeed() {
     settings.proxy ? `${settings.proxy}${encodeURIComponent(settings.rss)}` : settings.rss
   ].filter(Boolean);
 
-  fetchFirstText(sources)
-    .then(xml => {
+  const cases = document.documentElement.classList.contains('native-app') ? [] :
+    fetch('/case-links.json').then(response=>response.json()).catch(()=>[]);
+  Promise.all([fetchFirstText(sources),cases])
+    .then(([xml,ids]) => {
+      const published = new Set(ids);
       if (requestId !== blogFeedRequestId) return;
       const doc = new DOMParser().parseFromString(xml, 'text/xml');
       const allItems = [...doc.querySelectorAll('item')];
@@ -3534,7 +3546,9 @@ function renderBlogFeed() {
             <h3>${esc(displayTitle)}</h3>
             <p>${esc(summary)}</p>
           </div>`;
+        const postId = link.match(/\/(\d+)\/?(?:[?#].*)?$/)?.[1];
         const preview = () => openBlogPreview({
+          casePath: published.has(postId) ? '/cases/records/'+postId+'/' : '',
           title: displayTitle,
           originalTitle: title,
           description: desc,
@@ -9735,7 +9749,14 @@ async function startApp() {
   }
   applyAuthUI();
   renderIntroSlides();
-  restoreModalScreen();
+  const entry = new URL(location.href);
+  if (entry.searchParams.get('reserve') === '1' && !isAdmin) {
+    entry.searchParams.delete('reserve');
+    history.replaceState(history.state, '', entry.pathname + entry.search + entry.hash);
+    if (modal.hidden && store.get('pm-branches', []).length) openReserveFlow();
+  } else {
+    restoreModalScreen();
+  }
   window.PMPush?.sessionChanged();
   window.PMDeletionBridge?.sessionChanged();
 }
