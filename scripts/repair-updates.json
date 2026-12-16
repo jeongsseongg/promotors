@@ -1,1 +1,22 @@
-[]
+[
+  {
+    "id": "224516758913",
+    "date": "2026-12-16",
+    "branch": "bucheon",
+    "blog": "yjjs01251",
+    "image": "https://blogthumb.pstatic.net/MjAyNjEyMTVfMTEy/MDAxNzk3Mjk3ODQ0MTc0.OMeVhHE934RI6shWWVr-GyrtUxmT8iQYd8039h9HTaQg.rXB-cab9yjQuS9detrgiYhEOpBBwyO6DfR51T6qfVrYg.JPEG/KakaoTalk_20261214_145822892_04.jpg?type=s3",
+    "sourceTitle": "부천수입차정비 폭스바겐 티구안 엔진오일 교환,배터리 교환",
+    "cars": [
+      {
+        "brand": "vw",
+        "model": "티구안",
+        "chassis": "",
+        "topics": [
+          "oil",
+          "battery"
+        ],
+        "text": "오늘 포스팅할 내용은 폭스바겐 티구안 차량 오일서비스 기간도래 메시지가 점등되어 입고한차량 엔진오일교환 및 배터리 교환작업입니다."
+      }
+    ]
+  }
+]
