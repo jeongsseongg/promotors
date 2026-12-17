@@ -4,6 +4,7 @@ const { branches, topics, brands, pictures } = require('./repair-records.cjs');
 const {route,details,writeSitemap} = require('./repair-pages.cjs');
 const archive = require('./repair-archive.json');
 const updates = require('./repair-updates.json');
+const notes = require('./repair-notes.json');
 for (const post of updates) {
   if (!/^\d{9,15}$/.test(post.id) || !['lsh861124','yjjs01251'].includes(post.blog) ||
       (post.branch && !branches[post.branch]) || !post.sourceTitle || !post.cars.length) throw Error('자동 수집 데이터 오류');
@@ -30,7 +31,13 @@ function collect(post, car) {
     ? chosen.slice() : [branch,date,id,name,car.text];
   row.path = route(id,car.variant);
   row.sourceTitle = post.sourceTitle;
-  row.parts = post.parts||[];
+  const note = notes[row.path.split('/').at(-2)];
+  row.heading = note?.heading;
+  row.excerpts = note?.excerpts || post.excerpts || [];
+  if (note?.summary) row[4] = note.summary;
+  row.preview = row[4].length <= 15 && row.excerpts.length
+    ? row[4] + ' · ' + row.excerpts[0] : row[4];
+  row.parts = note?.summary ? [] : (post.parts||[]);
   row.work = car.text;
   if (updates.includes(post)) row.automatic=true;
   row.model = car.model;
@@ -70,7 +77,7 @@ function withFinder(page) {
 function writeCatalog(out) {
   const names = (table,prop) => Object.fromEntries(entries(table).map(([k,v])=>[k,v[prop]]));
   const rows = catalog.map(r=>({
-    branch:r[0],date:r[1],id:r[2],title:r[3],text:r[4],brand:r.make,model:r.model,
+    branch:r[0],date:r[1],id:r[2],title:r[3],text:r.preview,brand:r.make,model:r.model,
     path:r.path,jobs:r.jobs,blog:sources.get(r[2]),image:pictures[r[2]],shared:r.shared
   }));
   fs.writeFileSync(path.join(out,'case-links.json'),JSON.stringify(archive.posts.map(p=>p.id)));
@@ -188,7 +195,7 @@ function record(row, topic, index) {
   const url = postUrl(key,id);
   return `<article class="work" ${index==null?'':'data-row="'+index+'"'}><div><div class="meta">${topic ? topicLink(topic) : branchLink(key)}
     <time datetime="${date}">${date.replaceAll('-','. ')}</time></div>
-    <h3>${link(row.path||route(id),model)}</h3><p>${esc(text)}</p>${row.shared ? '<small>여러 차량을 다룬 글의 대표 사진입니다.</small>' : ''}
+    <h3>${link(row.path||route(id),model)}</h3><p>${esc(row.preview || text)}</p>${row.shared ? '<small>여러 차량을 다룬 글의 대표 사진입니다.</small>' : ''}
     <a class="source" href="${url}" target="_blank" rel="noopener" aria-label="${model} 공식 블로그 원문 보기">블로그 원문 보기 ↗</a></div>
     ${pictureLink(row)}</article>`;
 }
@@ -210,7 +217,10 @@ function caseIndex() {
   return {url:'/cases/', title:'수입차 브랜드·증상별 정비사례', heading:'수입차 정비사례',
     summary:'내 차와 같은 브랜드를 선택하거나 증상별로 찾아보세요. 지점별 작업 내용과 정비 사진이 담긴 원문을 확인할 수 있습니다.',
     intro:'<p itemprop="description">내 차와 같은 <a href="/cases/brands/">브랜드</a>를 선택하거나 <a href="/cases/symptoms/">증상별</a>로 찾아보세요. 정비 사진과 작업 내용을 확인할 수 있습니다.</p>',
-    body:section('어떤 증상이나 작업을 찾으세요?',topicList()) +
+    body:section('최근 정비사례',catalog.slice(0,5).map(r=>
+      '<a class="topic" href="'+r.path+'"><strong>'+esc(r[3])+'</strong><span>'+
+      esc(r.work.length<=30?r.work:r.preview.split('. ')[0])+'</span></a>').join('')) +
+      section('어떤 증상이나 작업을 찾으세요?',topicList()) +
       section('브랜드별 정비사례',brandPicker()) +
       section('지점별 작업 보기',branchCards('/cases/branches/'))};
 }
@@ -256,7 +266,7 @@ function branchIndex() {
 
 function branchPage(key,b) {
   const name = '프로모터스 ' + b.label;
-  const records = orderedCases(key).map(row=>record(row,catalog.find(r=>r[2]===row[2] && r[3]===row[3])?.jobs[0]));
+  const records = catalog.filter(row=>row[0]===key).slice(0,5).map(row=>record(row,row.jobs[0]));
   return {
     url: '/branches/' + key + '/', parent: '/branches/', type: 'AutoRepair', image: photo(b),
     title: b.area + ' 수입차 정비 · ' + b.label + ' 위치와 예약', heading: name,
@@ -266,7 +276,8 @@ function branchPage(key,b) {
       <meta itemprop="addressCountry" content="KR"><span itemprop="addressRegion">경기</span>
       <span itemprop="addressLocality">${b.city}</span> <span itemprop="streetAddress">${b.street}</span></p>
       <div class="contact"><a itemprop="telephone" href="tel:${b.phone.replaceAll('-','')}">${b.phone}</a>
-      <a itemprop="hasMap" href="${esc(b.map)}">네이버 지도 ↗</a></div>`,
+      <a itemprop="hasMap" href="${esc(b.map)}">네이버 지도 ↗</a>
+      <a itemprop="sameAs" href="https://m.place.naver.com/place/${b.map.match(/place\/(\d+)/)[1]}/home">네이버 플레이스 ↗</a></div>`,
     body: section(b.label + ' 정비사례', records.join('') +
       `<a class="source" href="/cases/branches/${key}/">${b.label} 최신 정비사례 보기 →</a> · <a class="source" itemprop="sameAs" href="https://blog.naver.com/${b.blog}">공식 블로그 보기 ↗</a>`) +
       section('방문 예약은 어떻게 하나요?',`<p>예약 화면에서 ${name}을 선택한 뒤 날짜와 시간을 고르세요. 비회원도 신청할 수 있습니다.</p>

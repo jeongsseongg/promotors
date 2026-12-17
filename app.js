@@ -2943,11 +2943,16 @@ async function renderBranches() {
   const dd = $('#dropdown-branches');
   dd.innerHTML = '';
   branches.forEach((b, i) => {
-    const btn = document.createElement('button');
+    const slug = Object.keys(BLOG_BRANCHES).find(key =>
+      b.name === '프로모터스 ' + BLOG_BRANCHES[key].label);
+    const btn = document.createElement(slug ? 'a' : 'button');
+    if (slug) btn.href = '/branches/' + slug + '/';
     btn.dataset.view = 'location'; btn.dataset.branch = i;
     btn.dataset.statBranch = b.name;
     btn.textContent = b.name;
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', event => {
+        if (slug && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
+        event.preventDefault();
         showView('location');
         selectedBranchIndex = i;
         renderBranches();

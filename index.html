@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="only light">
-<title>안산·화성 새솔·부천 수입차 정비 예약 | 프로모터스</title>
+<title>프로모터스 | 안산·화성 새솔·부천 수입차 정비</title>
 <meta name="description" content="안산·화성(새솔)·부천 수입차 정비 전문 프로모터스. 실제 정비사례를 확인하고 가까운 지점에 예약하세요. 입고부터 작업·검수·완료까지 진행 상황과 작업사진, 지난 정비기록을 한곳에서 관리할 수 있습니다.">
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
-<meta property="og:title" content="안산·화성 새솔·부천 수입차 정비 예약 | 프로모터스">
+<meta property="og:title" content="프로모터스 | 안산·화성 새솔·부천 수입차 정비">
 <meta property="og:description" content="안산·화성(새솔)·부천 수입차 정비 전문 프로모터스. 실제 정비사례를 확인하고 가까운 지점에 예약하세요. 입고부터 작업·검수·완료까지 진행 상황과 작업사진, 지난 정비기록을 한곳에서 관리할 수 있습니다.">
 <meta property="og:url" content="https://www.promotors.kr/">
 <meta property="og:image" content="https://www.promotors.kr/images/logo-lockup.png">
@@ -33,6 +33,11 @@
   "logo": "https://www.promotors.kr/images/logo-lockup.png",
   "image": "https://www.promotors.kr/images/logo-lockup.png",
   "areaServed": ["안산시", "화성시", "부천시"],
+  "department": [
+    {"@type":"AutoRepair","name":"프로모터스 안산점","url":"https://www.promotors.kr/branches/ansan/","hasMap":"https://map.naver.com/p/entry/place/1287377214"},
+    {"@type":"AutoRepair","name":"프로모터스 새솔점","url":"https://www.promotors.kr/branches/saesol/","hasMap":"https://map.naver.com/p/entry/place/2073180930"},
+    {"@type":"AutoRepair","name":"프로모터스 부천점","url":"https://www.promotors.kr/branches/bucheon/","hasMap":"https://map.naver.com/p/entry/place/1183139923"}
+  ],
   "sameAs": ["https://blog.naver.com/lsh861124", "https://blog.naver.com/yjjs01251"]
 }
 </script>
@@ -62,13 +67,13 @@
   <!-- ===== 왼쪽 패널 (완전 고정) ===== -->
   <section class="left-panel">
 
-    <div class="logo">
-      <img src="images/logo-lockup.png" alt="프로모터스 PRO MOTORS - 수입차 정비 전문 Car Maintenance &amp; Repair">
-    </div>
+    <h1 class="logo">
+      <img src="images/logo-lockup.png" alt="프로모터스 수입차 정비">
+    </h1>
 
     <span class="yellow-bar"></span>
 
-    <h1 class="title">정비예약</h1>
+    <p class="title">정비예약</p>
 
     <p class="desc">사진으로 확인하고, 기록으로 관리하세요.<br>소중한 내 차를 위한 맞춤형 프리미엄 케어 서비스.</p>
 
@@ -100,7 +105,11 @@
         </li>
         <li>
           <button class="nav-btn" data-view="location">오시는길</button>
-          <div class="dropdown" id="dropdown-branches"></div>
+          <div class="dropdown" id="dropdown-branches">
+            <a href="/branches/ansan/">프로모터스 안산점</a>
+            <a href="/branches/saesol/">프로모터스 새솔점</a>
+            <a href="/branches/bucheon/">프로모터스 부천점</a>
+          </div>
         </li>
         <li>
           <button class="nav-btn" data-view="cases">정비사례</button>
