@@ -72,16 +72,16 @@ def photo(text):
     return None
 
 
-def summary(title,intro):
+def repair_sentences(intro):
     parts=[]
     for s in re.split(r'(?<=[.!?])\s+',intro):
-        if not 16<=len(s)<=105 or PRIVATE.search(s) or not s.endswith(('다.','요.','습니다.')):
+        if not 16<=len(s)<=105 or PRIVATE.search(s) or re.search(r'\d{6,}|담당|연락|비용|견적|대표|전화|이메일|카톡|번호판|카카오|타 업체|다른 차량|두 번째|두번째|[@&]',s) or not s.endswith(('다.','요.','습니다.')):
             continue
         if re.search(r'^하지만|^일반적으로|안녕|프로\s*모터스|전문점|소개|찾아주|문의|예약|고객님|차주님|사장님|대표님|주소|영업시간|감사|광고|[#<>]',s):
             continue
         if re.search(r'입고|교환|교체|점검|경고|고장|정비|진동|수리|증상|누유|누수|소음|진단|작업|주행',s):
             parts.append(s)
-    return max(parts,key=lambda s:bool(re.search(r'입고|교환|교체|진행|진단|작업',s))) if parts else title
+    return list(dict.fromkeys(parts))
 
 
 def convert(item,blog,archive):
@@ -100,9 +100,11 @@ def convert(item,blog,archive):
     if published>datetime.now(KST):
         return None
     branch,car=result
-    car['text']=summary(title,intro)
+    sentences=repair_sentences(intro)
+    car['text']=max(sentences,key=lambda s:bool(re.search(r'입고|교환|교체|진행|진단|작업',s)),default=title)
+    excerpts=[s for s in sentences if s!=car['text'] and re.search(r'점검|확인|점등|교환|교체|탈거|진단|장착|분리|누수|누유|수리|세척|배출',s)]
     return dict(id=ident,date=published.date().isoformat(),branch=branch,blog=blog,
-                image=photo(raw),sourceTitle=title,cars=[car])
+                image=photo(raw),sourceTitle=title,cars=[car],excerpts=excerpts[:2])
 
 
 def additions(feeds, archive, previous):

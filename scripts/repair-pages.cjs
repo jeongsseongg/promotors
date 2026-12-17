@@ -28,11 +28,17 @@ function details(row,ctx) {
   const branch=shop?shop.label:'프로모터스';
   const brandUrl='/cases/brands/'+row.make+'/';
   const task=label(row,topics);
-  const title=row.automatic?row.sourceTitle:model.replace(' 모델 미표기','')+' '+task;
-  const parts=row.parts.filter(name=>!task.includes(name));
+  const title=row.heading || (row.automatic?row.sourceTitle:model.replace(' 모델 미표기','')+' '+task);
+  const parts=row.shared?[]:row.parts.filter(name=>!task.includes(name));
   const info=parts.length?'원문에서 다룬 항목 · '+parts.join(', '):'';
-  const detail=row.automatic && text===title?branch+' · '+topics[row.jobs[0]].name:text===task ? info || model.replace(' 모델 미표기','')+' 차량의 '+task+' 기록입니다.' : text;
-  const description=[model,branch,date,'정비사례'].join(' ')+' · '+(text===task?task+(info?' · '+parts.join(', '):''):text);
+  const lead = text===task && row.excerpts.length ? row.excerpts[0] : '';
+  const detail=lead || (row.automatic && text===title ? branch+' · '+topics[row.jobs[0]].name :
+    text===task ? info || model.replace(' 모델 미표기','')+' 차량의 '+task+' 기록입니다.' : text);
+  const remaining = row.excerpts.filter(s=>s!==lead && !detail.includes(s));
+  const description=[model,branch,date,'정비사례'].join(' ')+' · '+row.preview;
+  const evidence = remaining.length ? section('정비 과정', remaining.map(sentence=>
+    '<p itemprop="articleBody">'+esc(sentence)+'</p>').join('')+
+    '<small>프로모터스 공식 블로그 작업 기록에서 발췌</small>') : '';
   const intro=`<div class="record-byline">
     <span itemprop="author" itemscope itemtype="https://schema.org/Organization">
       <a href="/" itemprop="url"><span itemprop="name">프로모터스</span></a></span>
@@ -43,7 +49,7 @@ function details(row,ctx) {
     `<a class="topic" href="${r.path}"><strong>${esc(r[3])}</strong>
       <span>${esc(label(r,topics))} · ${r[1].replaceAll('-','. ')}</span></a>`).join('');
   const context=row.shared?'여러 차량을 함께 소개한 글입니다. 사진은 원문의 대표 이미지입니다.':detail!==info?info:'';
-  const reference=`${context?'<p>'+esc(context)+'</p>':''}
+  const reference=`${lead && !remaining.length?'<small>본문은 프로모터스 공식 블로그 기록에서 발췌했습니다.</small>':''}${context?'<p>'+esc(context)+'</p>':''}
     <a class="record-source" itemprop="isBasedOn" target="_blank" rel="noopener" href="${postUrl(key,id)}">${esc(row.sourceTitle)} ↗</a>`;
   const jobs=row.jobs.map(job=>link('/cases/'+job+'/',topics[job].name)).join('');
   const contact=shop?`<p>${link('/branches/'+key+'/',shop.label+' 오시는 길')} ·
@@ -51,7 +57,7 @@ function details(row,ctx) {
   return {
     url:row.path,parent:brandUrl,parentLabel:make+' 정비사례',type:'Article',heading:title,
     title:title+' | '+branch+' '+date,summary:description,cover:row,intro,
-    body:section('네이버 블로그에서 작업 과정 보기',reference)+
+    body:evidence+section('네이버 블로그에서 작업 과정 보기',reference)+
       section('관련 정비사례',`<nav class="record-jobs" aria-label="정비 항목">${jobs}</nav>`+list)+
       section('방문 전 확인하세요',`<p>${esc(topics[row.jobs[0]].note)}</p>`+contact)
   };
