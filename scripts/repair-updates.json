@@ -60,5 +60,29 @@
       "차량 입고시 엔진오일 누유 사진입니다.",
       "누유는 꽤나 진행된 상태로 바닥에 줄줄흐를 정도는 아니지만 엔진 하부에 오일이 맺혀있는상태로 언더커버도 오일누유로 젖어있는 상태 였습니다."
     ]
+  },
+  {
+    "id": "224521535245",
+    "date": "2026-12-19",
+    "branch": "bucheon",
+    "blog": "yjjs01251",
+    "image": "https://blogthumb.pstatic.net/MjAyNjEyMThfMTM5/MDAxNzk3NTY2MTQ1ODkw.HveQypj5BJ3uqZmi6odJtt_fZGG0AuNVT0CU9g-o44Qg.OX7N4Uyo66PPwTeuugl--1HfRQkR9FueslmrOifPLP8g.JPEG/KakaoTalk_20261214_145810136_07.jpg?type=s3",
+    "sourceTitle": "부천 BMW G20 320i 엔진오일 교환 및 배터리 교체｜배터리 과다 방전 경고 정비",
+    "cars": [
+      {
+        "brand": "bmw",
+        "model": "320i",
+        "chassis": "G20",
+        "topics": [
+          "oil",
+          "battery",
+          "charging"
+        ],
+        "text": "이번 차량은 엔진오일 교환과 함께 배터리 상태 점검을 진행하였으며, 배터리 성능 저하가 확인되어 배터리 교체 작업까지 진행하게 되었습니다."
+      }
+    ],
+    "excerpts": [
+      "BMW 차량은 엔진오일 관리뿐만 아니라 배터리 상태 역시 차량의 정상적인 운행에 중요한 영향을 미치기 때문에 주기적인 점검이 필요합니다."
+    ]
   }
 ]
