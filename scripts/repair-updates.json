@@ -84,5 +84,25 @@
     "excerpts": [
       "BMW 차량은 엔진오일 관리뿐만 아니라 배터리 상태 역시 차량의 정상적인 운행에 중요한 영향을 미치기 때문에 주기적인 점검이 필요합니다."
     ]
+  },
+  {
+    "id": "224524663789",
+    "date": "2026-12-21",
+    "branch": "saesol",
+    "blog": "lsh861124",
+    "image": "https://blogthumb.pstatic.net/MjAyNjEyMTVfMTk0/MDAxNzk3Mjk4MzkyODM2.TtNdWAu2-MqmIebLOgdOdeF3nCtUx8Sd7eUU01PCjjAg.i0EKZgDvVR3Mr1owSOxOp7LLiWp39hV-Wweb4mixkS0g.JPEG/KakaoTalk_20261204_134509476.jpg?type=s3",
+    "sourceTitle": "프로모터스 새솔점｜BMW 5GT F07 엔진마운트 및 미션마운트 세트 교환, 차량 진동 예방 정비",
+    "cars": [
+      {
+        "brand": "bmw",
+        "model": "5GT",
+        "chassis": "F07",
+        "topics": [
+          "vibration"
+        ],
+        "text": "이번 차량은 엔진마운트 좌우 및 미션마운트 세트 교환 작업을 진행하였습니다."
+      }
+    ],
+    "excerpts": []
   }
 ]
