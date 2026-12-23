@@ -124,5 +124,30 @@
       }
     ],
     "excerpts": []
+  },
+  {
+    "id": "224527715198",
+    "date": "2026-12-23",
+    "branch": "bucheon",
+    "blog": "yjjs01251",
+    "image": "https://blogthumb.pstatic.net/MjAyNjEyMjNfMjgx/MDAxNzk3OTkxNTE1Mzcy.OBuCz4eH6BiZnloJfZ08BkynU8sb10gSRJzUjJ5E4bEg.MNtYe_n-EOvHs3F832yXDS6Fwd3Rkv-FxHhENnOAllEg.JPEG/KakaoTalk_20261223_104858939.jpg?type=s3",
+    "sourceTitle": "부천수입차정비 폭스바겐 파사트 타이밍벨트 교환,워터펌프,외부벨트셋트 교환",
+    "cars": [
+      {
+        "brand": "vw",
+        "model": "파사트",
+        "chassis": "",
+        "topics": [
+          "coolant",
+          "timing",
+          "belts"
+        ],
+        "text": "오늘은 타이밍벨트,워터펌프,외부벨트셋트 교환차 입고한 폭스바겐 파사트차량 정비작업 포스팅합니다."
+      }
+    ],
+    "excerpts": [
+      "차량 운행거리는 12만km 오버로 폭스바겐,아우디 2.0디젤차량들은 메뉴얼상 10만km부터 점검 늦어도 12만km에는 타이밍벨트 교환을 진행하라고 규정하고있습니다.",
+      "작업을 위해 외부벨트 및 오토텐셔너부터 탈거해줍니다."
+    ]
   }
 ]
