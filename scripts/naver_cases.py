@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import quote, urlsplit
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from naver_vehicle import classify
@@ -123,6 +124,18 @@ def additions(feeds, archive, previous):
     return sorted(fresh,key=lambda p:(p['date'],p['id']))
 
 
+def site_paused():
+    # Only an intentional website suspension should suppress publication.
+    try:
+        with urlopen(Request(SITE+'/', method='HEAD'), timeout=18):
+            return False
+    except HTTPError as exc:
+        if exc.code == 503 and exc.headers.get('X-Promotors-Status') == 'site-paused':
+            print('Public site paused. Retaining feed records without live publication.')
+            return True
+        raise
+
+
 def missing_live(posts):
     if not posts:
         return []
@@ -160,7 +173,7 @@ def main():
         return
     if fresh:
         UPDATES.write_text(json.dumps(previous+fresh,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    publish=bool(fresh or missing_live(previous))
+    publish=not site_paused() and bool(fresh or missing_live(previous))
     if 'GITHUB_OUTPUT' in os.environ:
         with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as out:
             print('publish='+str(publish).lower(),file=out)
