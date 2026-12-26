@@ -127,7 +127,7 @@ def additions(feeds, archive, previous):
 def site_paused():
     # Only an intentional website suspension should suppress publication.
     try:
-        with urlopen(Request(SITE+'/', method='HEAD'), timeout=18):
+        with urlopen(Request(SITE+'/', headers={'User-Agent':'PromotorsBlogSync/1.0'}, method='HEAD'), timeout=18):
             return False
     except HTTPError as exc:
         if exc.code == 503 and exc.headers.get('X-Promotors-Status') == 'site-paused':
