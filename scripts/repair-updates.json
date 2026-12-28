@@ -149,5 +149,26 @@
       "차량 운행거리는 12만km 오버로 폭스바겐,아우디 2.0디젤차량들은 메뉴얼상 10만km부터 점검 늦어도 12만km에는 타이밍벨트 교환을 진행하라고 규정하고있습니다.",
       "작업을 위해 외부벨트 및 오토텐셔너부터 탈거해줍니다."
     ]
+  },
+  {
+    "id": "224533834991",
+    "date": "2026-12-28",
+    "branch": "ansan",
+    "blog": "lsh861124",
+    "image": "https://blogthumb.pstatic.net/MjAyNjEyMjhfODQg/MDAxNzk4NDI5NDkzNzQz.Rtm8rWCa64GOLi6_WDk69SQnYIeb4gDVK-twamMmLVIg.MvEpfzLpXCb5JcB8ILJB934uzfMIdqiMI-69omlCK0Ag.JPEG/KakaoTalk_20261204_181932115.jpg?type=s3",
+    "sourceTitle": "안산 수입차정비｜아우디 냉각수 누수 수리｜V라인 오일필터 하우징·오일쿨러 및 워터펌프 교환｜프로모터스 안산점",
+    "cars": [
+      {
+        "brand": "audi",
+        "model": "모델 미표기",
+        "chassis": "",
+        "topics": [
+          "coolant",
+          "oil"
+        ],
+        "text": "“엔진 앞쪽 워터펌프와 가운데 오일쿨러는 왜 함께 작업했나요?” 냉각수 누수로 작업한 아우디 차량입니다."
+      }
+    ],
+    "excerpts": []
   }
 ]
