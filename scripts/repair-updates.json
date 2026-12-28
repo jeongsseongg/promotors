@@ -170,5 +170,25 @@
       }
     ],
     "excerpts": []
+  },
+  {
+    "id": "224533837726",
+    "date": "2026-12-28",
+    "branch": "saesol",
+    "blog": "lsh861124",
+    "image": "https://blogthumb.pstatic.net/MjAyNjEyMjRfMTM5/MDAxNzk4MDg0NDIyODkw.a478l43HUPoaEMp-0TdKEoPiQ1JaZMGXmzD_k7CtUG4g.nqW69IJ426y44pHKeoO0H6_1_L6ZNOgpevmJTeIbUdUg.JPEG/KakaoTalk_20261204_134529758.jpg?type=s3",
+    "sourceTitle": "화성 새솔동 수입차정비｜벤츠 S클래스 W223 타이어 공기압 센서 TPMS 교환｜프로모터스 새솔점",
+    "cars": [
+      {
+        "brand": "benz",
+        "model": "S클래스",
+        "chassis": "W223",
+        "topics": [
+          "tires"
+        ],
+        "text": "화성 새솔동 수입차정비｜벤츠 S클래스 W223 타이어 공기압 센서 TPMS 교환｜프로모터스 새솔점"
+      }
+    ],
+    "excerpts": []
   }
 ]
